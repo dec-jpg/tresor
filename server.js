@@ -18,7 +18,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 const json = express.json();
-app.use((req, res, next) => (req.path.startsWith('/api/sign/') ? next() : json(req, res, next))); // signed PDFs are large and have their own limit
+app.use((req, res, next) => (req.path.startsWith('/api/sign/') || /^\/api\/audits\/\d+\/photos$/.test(req.path) ? next() : json(req, res, next))); // signed PDFs and audit photos are large and have their own limit
 
 // ---- sessions: a signed cookie, nothing stored ----
 const sign = v => v + '.' + crypto.createHmac('sha256', SECRET).update(v).digest('base64url');
@@ -90,6 +90,10 @@ app.post('/api/libraries/:name/publish', needUser, wrap(async (req, res) => {
 // ---- policy packs: signing links for clients who are not on a portal ----
 require('./lib/packs')(app, { db, user, needUser, wrap });
 
+// ---- site audits: done on site section by section, reviewed and published here ----
+const audits = require('./lib/audits');
+audits(app, { db, user, needUser, wrap });
+
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: 0 }));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
-db.migrate().then(() => app.listen(process.env.PORT || 3000, () => console.log('Tresor listening on', process.env.PORT || 3000))).catch(e => { console.error('Startup failed:', e); process.exit(1); });
+db.migrate().then(() => audits.migrate(db)).then(() => app.listen(process.env.PORT || 3000, () => console.log('Tresor listening on', process.env.PORT || 3000))).catch(e => { console.error('Startup failed:', e); process.exit(1); });

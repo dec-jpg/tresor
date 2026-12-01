@@ -1,0 +1,154 @@
+{
+  "name": "Standard General Audit",
+  "docks": { "compliant": 0, "low": 25, "medium": 50, "high": 100 },
+  "sections": [
+    {
+      "id": "traffic",
+      "title": "Traffic Management and Pedestrian Segregation",
+      "weight": 2,
+      "question": "Review site traffic management arrangements including vehicle routes, pedestrian routes, delivery areas, parking, signage and segregation controls. Confirm pedestrians are adequately protected from moving plant and vehicles. Consider future site changes and how routes will be maintained",
+      "photos": [
+        { "id": "plan", "label": "Marked-up traffic management plan" },
+        { "id": "walkways", "label": "Pedestrian walkways and segregation" }
+      ]
+    },
+    {
+      "id": "public",
+      "title": "Protection of the Public",
+      "weight": 1,
+      "question": "Review measures in place to protect members of the public, visitors, neighbouring properties and other third parties from site activities. Consider site boundary security, fencing, hoarding, signage, deliveries, reversing vehicles, overhead works, excavations, pedestrian routes, school routes, adjacent highways and protection from falling materials. Confirm suitable controls are in place to prevent unauthorised access and minimise the risk of injury to persons not involved in the works.\nConsider:\n• Boundary fencing and hoarding\n• Public footpaths and rights of way\n• Protection of neighbouring residents\n• Deliveries and vehicle movements\n• School routes and vulnerable persons\n• Open excavations adjacent to public areas\n• Materials storage near boundaries\n• Site signage and warning notices\n• Out of hours security arrangements\n• Falling object risks\n• Traffic management adjacent to highways\n• Visitor controls and site access procedures",
+      "photos": [
+        { "id": "boundary", "label": "Site boundary fencing or hoarding" },
+        { "id": "entrance", "label": "Site entrance, signage and access control" }
+      ]
+    },
+    {
+      "id": "temporary-works",
+      "title": "Temporary Works",
+      "weight": 2,
+      "question": "Review the identification, planning and management of temporary works across all site activities. Assess temporary supports, propping, access platforms, working platforms, excavation support and other temporary arrangements. Confirm that appropriate designs, risk assessments, inspections, permits and supervision are in place where required. Ensure temporary works are suitably coordinated, maintained and controlled throughout installation, use, alteration and removal.",
+      "photos": [
+        { "id": "works", "label": "Temporary works in place (excavation support, propping, platforms)" },
+        { "id": "register", "label": "Temporary works register, design or permit" }
+      ]
+    },
+    {
+      "id": "plant",
+      "title": "Work Equipment, Plant, Lifting Operations",
+      "weight": 2,
+      "question": "Review the suitability, condition and safe operation of work equipment, including plant, machinery, power tools and lifting equipment. Check pre-use inspections, maintenance records, statutory examinations and operator competence. Confirm appropriate guarding, safety devices and emergency controls are in place, with equipment used in accordance with manufacturers’ instructions and relevant risk assessments. Assess plant and pedestrian segregation, lifting arrangements, equipment storage and the effective management of defective equipment.",
+      "photos": [
+        { "id": "plant", "label": "Plant or equipment in use" },
+        { "id": "checks", "label": "Pre-use check sheet or examination certificate" }
+      ]
+    },
+    {
+      "id": "documentation",
+      "title": "Documentation",
+      "weight": 1,
+      "question": "Review H&S Registers (All weekly Inspections) , permits to work, inductions, RAMS & Construction Phase Plan. Ensure signatures are evidenced.",
+      "photos": [
+        { "id": "registers", "label": "H&S registers (weekly inspections)" },
+        { "id": "signed", "label": "Signed RAMS or induction record" }
+      ]
+    },
+    {
+      "id": "welfare",
+      "title": "Welfare Facilities",
+      "weight": 1,
+      "question": "Review welfare arrangements including toilets, washing facilities, drinking water, drying rooms, canteen facilities, heating, lighting and housekeeping. Confirm facilities are suitable for the number of operatives on site and are maintained in a clean condition.",
+      "photos": [
+        { "id": "toilets", "label": "Toilets and washing facilities" },
+        { "id": "canteen", "label": "Canteen and drying room" }
+      ]
+    },
+    {
+      "id": "emergency",
+      "title": "Emergency Arrangements",
+      "weight": 1,
+      "question": "Review emergency procedures including fire arrangements, first aid provision, emergency contacts, evacuation procedures, muster points and spill response arrangements. Confirm emergency information is displayed and understood by the workforce.",
+      "photos": [
+        { "id": "fire-point", "label": "Fire point and extinguishers" },
+        { "id": "information", "label": "Emergency information displayed (first aiders, contacts, muster point)" }
+      ]
+    },
+    {
+      "id": "health",
+      "title": "Health Risks",
+      "weight": 1,
+      "question": "Review management of dust, noise, vibration, manual handling, hazardous substances, occupational health risks and welfare controls. Confirm suitable control measures are in place and being implemented by the workforce.",
+      "photos": [
+        { "id": "controls", "label": "Dust, noise or vibration controls in use" },
+        { "id": "coshh", "label": "COSHH store or assessments" }
+      ]
+    },
+    {
+      "id": "ppe",
+      "title": "PPE Compliance",
+      "weight": 1,
+      "question": "Review PPE requirements for site activities. Confirm operatives are wearing appropriate PPE and that any task-specific equipment such as respiratory protection, hearing protection, gloves or harnesses is suitable and being used correctly.",
+      "photos": [
+        { "id": "operatives", "label": "Operatives at work in site PPE" },
+        { "id": "task", "label": "Task-specific PPE in use" }
+      ]
+    },
+    {
+      "id": "environment",
+      "title": "Environmental Management",
+      "weight": 1,
+      "question": "Review environmental controls including fuel storage, spill kits, waste management, drainage protection, dust suppression, noise control and protection of watercourses. Confirm arrangements comply with environmental requirements and planning conditions.",
+      "photos": [
+        { "id": "fuel", "label": "Fuel storage and spill kit" },
+        { "id": "waste", "label": "Waste skips and segregation" }
+      ]
+    },
+    {
+      "id": "height",
+      "title": "Working at Height",
+      "weight": 2,
+      "question": "Review all work at height activities including scaffolds, ladders, towers, MEWPs, edge protection and roof work. Confirm inspections, competence, rescue arrangements and safe systems of work are in place.",
+      "photos": [
+        { "id": "access", "label": "Scaffold or access equipment, with its tag or inspection record" },
+        { "id": "edge", "label": "Edge protection or work at height in progress" }
+      ]
+    },
+    {
+      "id": "housekeeping",
+      "title": "House Keeping, Material Storage & Presentation",
+      "weight": 1,
+      "question": "Review housekeeping standards across the site. Consider storage of materials, waste management, access routes, trip hazards, working areas and general organisation. Confirm the site is presented in a safe and orderly manner.",
+      "photos": [
+        { "id": "routes", "label": "Access routes and working areas" },
+        { "id": "storage", "label": "Material storage area" }
+      ]
+    },
+    {
+      "id": "contractors",
+      "title": "Contractor Management & Workforce Compliance",
+      "weight": 1,
+      "question": "Review inductions, supervision, RAMS compliance, toolbox talks, competency records, contractor behaviour and adherence to site rules.",
+      "photos": [
+        { "id": "talks", "label": "Toolbox talk or briefing record" },
+        { "id": "competency", "label": "Competency records or cards checked" }
+      ]
+    },
+    {
+      "id": "site-management",
+      "title": "Overall Site Management",
+      "weight": 1,
+      "question": "Consider the overall standard of site management, supervision, planning, workforce engagement, culture and compliance. Record any emerging trends, key risks or areas requiring management attention.",
+      "photos": [
+        { "id": "general", "label": "General view of the site" }
+      ]
+    },
+    {
+      "id": "management-systems",
+      "title": "Management Systems & Continuous Improvement",
+      "weight": 1,
+      "question": "Review audit close-out actions, site inspections, safety alerts, toolbox talks, communication of standards and implementation of company procedures.",
+      "photos": [
+        { "id": "inspections", "label": "Site manager's inspection record" }
+      ]
+    }
+  ]
+}

@@ -114,7 +114,7 @@ function login(msg) {
 
 function frame(title, sub, extra) {
   const view = location.hash.replace(/^#\/?/, '') || '';
-  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
+  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a><a href="/audit">Audits</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
     <main class="wrap"><div class="bar"><div><h1>${esc(title)}</h1><p class="muted small" id="asof">${sub || ''}</p></div><div id="bar-extra">${extra || ''}</div></div><div id="content"></div></main>`;
   $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
 }

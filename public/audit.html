@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Audits · Tresor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root { --ink: #18201b; --ink-2: #4b5550; --faint: #8a938e; --paper: #f4f1ea; --line: #e2ddd2; --card: #fff; --accent: #1f3a5f; --accent-2: #2c5280; --navy: #0f1a2b;
+  --ok: #1e7a4a; --ok-bg: #e6f3ec; --low: #8a6d00; --low-bg: #fbf3cf; --med: #b25a00; --med-bg: #fde8d3; --bad: #b3261e; --bad-bg: #fbe7e5; --off: #5d6661; --off-bg: #ecebe6;
+  --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(24,32,27,.05); --mono: "JetBrains Mono", ui-monospace, monospace; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--paper); font-size: 16px; line-height: 1.45; }
+h1, h2, h3 { margin: 0; letter-spacing: -.02em; }
+h1 { font-size: 1.35rem; } h2 { font-size: 1.1rem; } h3 { font-size: .95rem; }
+p { margin: 0; }
+.muted { color: var(--ink-2); } .small { font-size: .85rem; } .faint { color: var(--faint); }
+.mono { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #8fb3e3; outline-offset: 2px; }
+.btn { font-weight: 700; font-size: .95rem; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 11px; padding: .75rem 1.1rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+.btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+.btn.sm { padding: .45rem .75rem; font-size: .85rem; border-radius: 9px; }
+.btn.block { width: 100%; padding: .95rem; font-size: 1.02rem; }
+.btn.danger { background: #fff; color: var(--bad); border-color: var(--line); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+input[type=text], input[type=email], input[type=password], textarea, select { width: 100%; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+textarea { resize: vertical; min-height: 84px; }
+label.l { display: block; font-size: .85rem; font-weight: 600; margin: .8rem 0 .3rem; }
+.err { background: var(--bad-bg); color: var(--bad); padding: .7rem .9rem; border-radius: 10px; font-size: .9rem; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.pad { padding: 1rem; }
+.stack { display: grid; gap: .8rem; }
+.row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; } .between { justify-content: space-between; }
+.pill { font-size: .74rem; font-weight: 700; padding: .18rem .55rem; border-radius: 999px; white-space: nowrap; display: inline-block; }
+.r-compliant { background: var(--ok-bg); color: var(--ok); } .r-low { background: var(--low-bg); color: var(--low); } .r-medium { background: var(--med-bg); color: var(--med); }
+.r-high { background: var(--bad-bg); color: var(--bad); } .r-na, .r-none { background: var(--off-bg); color: var(--off); } .r-acc { background: #e8eef5; color: var(--accent); }
+
+.top { background: var(--navy); color: #fff; padding: calc(.7rem + env(safe-area-inset-top, 0px)) 1rem .7rem; display: flex; align-items: center; justify-content: space-between; gap: .8rem; position: sticky; top: 0; z-index: 10; }
+.top a, .top button.link { color: #b8c4d6; text-decoration: none; font-weight: 600; font-size: .88rem; background: none; border: 0; padding: .2rem 0; }
+.wordmark { font-weight: 800; font-size: 1.15rem; letter-spacing: -.03em; color: #fff; } .wordmark span { color: #8fb3e3; }
+.top .ctx { min-width: 0; flex: 1; } .top .ctx b { display: block; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .top .ctx span { font-size: .78rem; color: #b8c4d6; }
+.saved { font-size: .75rem; color: #b8c4d6; white-space: nowrap; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 1rem 1rem 7rem; }
+.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
+.login-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1.8rem; width: min(400px, 100%); box-shadow: var(--shadow); }
+
+.tabs { display: flex; gap: .4rem; margin-bottom: 1rem; }
+.tabs button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: .45rem .9rem; font-weight: 600; font-size: .88rem; }
+.tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.site { padding: .9rem 1rem; display: grid; gap: .5rem; }
+.site + .site { border-top: 1px solid var(--line); }
+.hist { display: flex; gap: 4px; align-items: flex-end; height: 26px; }
+.hist i { width: 9px; border-radius: 2px 2px 0 0; background: var(--accent); display: block; opacity: .75; }
+
+.prog { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin: .2rem 0 1rem; }
+.prog button { height: 10px; border: 0; border-radius: 3px; background: #d8d3c7; padding: 0; }
+.prog button.done { background: var(--ok); } .prog button.part { background: #e0b84a; } .prog button.cur { outline: 2px solid var(--navy); outline-offset: 1px; }
+details.look { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+details.look summary { padding: .7rem .9rem; font-weight: 600; font-size: .9rem; cursor: pointer; color: var(--accent); }
+details.look p { padding: 0 .9rem .9rem; font-size: .92rem; white-space: pre-wrap; }
+.block { margin-top: 1.1rem; }
+.block > h3 { margin-bottom: .5rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.carried { border: 2px solid #e0b84a; border-radius: 12px; background: #fffaf0; padding: .8rem; display: grid; gap: .6rem; }
+.carried .ask { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.choice { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: .65rem .4rem; font-weight: 700; font-size: .9rem; }
+.choice.on.closed { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.choice.on.open { background: var(--med-bg); border-color: var(--med); color: var(--med); }
+.shot { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: .7rem; display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: .7rem; align-items: center; }
+.shot + .shot { margin-top: .5rem; }
+.shot.need { border-style: dashed; border-color: #b9b3a5; }
+.shot .ph { width: 84px; height: 84px; border-radius: 9px; background: var(--off-bg); display: grid; place-items: center; overflow: hidden; color: var(--faint); font-size: .72rem; text-align: center; }
+.shot .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot b { display: block; font-size: .92rem; line-height: 1.25; }
+.filebtn { position: relative; overflow: hidden; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 0; }
+.extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .5rem; }
+.extras figure { margin: 0; position: relative; }
+.extras img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; display: block; }
+.x { position: absolute; top: 3px; right: 3px; border: 0; background: rgba(0,0,0,.65); color: #fff; border-radius: 50%; width: 24px; height: 24px; font-size: .85rem; line-height: 1; }
+.rate { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.rate button { border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: .85rem .4rem; font-weight: 800; font-size: 1rem; display: grid; gap: .1rem; }
+.rate button small { font-weight: 600; font-size: .72rem; color: var(--ink-2); }
+.rate button.on.compliant { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.rate button.on.low { background: var(--low-bg); border-color: var(--low); color: var(--low); }
+.rate button.on.medium { background: var(--med-bg); border-color: var(--med); color: var(--med); }
+.rate button.on.high { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.talk { display: flex; gap: .5rem; align-items: flex-start; }
+.talk textarea { flex: 1; }
+.mic { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.mic.live { background: var(--bad); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(179,38,30,.18); } }
+@media (prefers-reduced-motion: reduce) { .mic.live { animation: none; } }
+.act { display: flex; gap: .5rem; align-items: flex-start; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.act + .act { margin-top: .4rem; } .act p { flex: 1; font-size: .92rem; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom, 0px)); z-index: 9; }
+.foot .in { max-width: 688px; margin: 0 auto; display: flex; gap: .5rem; } .foot .btn { flex: 1; }
+.todo { font-size: .85rem; color: var(--med); margin-top: .9rem; } .todo ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.sumrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .75rem 1rem; border: 0; background: none; width: 100%; text-align: left; }
+.sumrow + .sumrow { border-top: 1px solid var(--line); }
+.sumrow b { display: block; font-size: .93rem; } .sumrow span.s { font-size: .78rem; color: var(--ink-2); }
+.big { font-size: 3rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: #fff; padding: .7rem 1rem; border-radius: 10px; font-size: .9rem; z-index: 30; max-width: calc(100% - 2rem); box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.set-sec { padding: 1rem; } .set-sec + .set-sec { border-top: 1px solid var(--line); }
+.set-grid { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: .6rem; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast"></div>
+<script src="/pack/jspdf.umd.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const RATINGS = ['compliant', 'low', 'medium', 'high'];
+const RLABEL = { compliant: 'Compliant', low: 'Low', medium: 'Medium', high: 'High', na: 'Not applicable' };
+const fmtDate = d => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const wordmark = '<span class="wordmark">Tre<span>sor</span></span>';
+let me = null, S = null; // S: the open audit as the server gave it, plus where we are in it
+let saveTimer = null, saving = false, dirty = false;
+
+async function api(url, body, method) {
+  const r = await fetch(url, { method: method || (body ? 'POST' : 'GET'), headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== '/api/login') { me = null; login(); throw new Error('Log in first.'); }
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong.'), { data: j });
+  return j;
+}
+function toast(msg) { const t = $('#toast'); t.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => t.innerHTML = '', 4500); }
+
+// ---------- login ----------
+function login(err) {
+  $('#root').innerHTML = `<div class="login-wrap"><form class="login-card" id="lf">${wordmark}<p class="muted small" style="margin:.3rem 0 1rem">Site audits</p>
+    ${err ? `<div class="err">${esc(err)}</div>` : ''}
+    <label class="l" for="em">Email</label><input type="email" id="em" autocomplete="username" required>
+    <label class="l" for="pw">Password</label><input type="password" id="pw" autocomplete="current-password" required>
+    <button class="btn block" style="margin-top:1.2rem">Sign in</button></form></div>`;
+  $('#lf').onsubmit = async e => { e.preventDefault(); try { me = (await api('/api/login', { email: $('#em').value, password: $('#pw').value })).user; route(); } catch (x) { login(x.message); } };
+}
+
+// ---------- home: sites and audits ----------
+let homeTab = 'sites';
+async function home() {
+  S = null;
+  $('#root').innerHTML = `<header class="top">${wordmark}<div class="row" style="gap:1rem"><a href="/">Clients</a><a href="#/questions">Questions</a><button class="link" id="lo">Sign out</button></div></header><main class="wrap"><div class="row between" style="margin-bottom:.8rem"><h1>Site audits</h1></div>
+    <div class="tabs"><button data-tab="sites" class="${homeTab === 'sites' ? 'on' : ''}">Sites</button><button data-tab="audits" class="${homeTab === 'audits' ? 'on' : ''}">Audits</button></div><div id="content"><p class="muted">Loading…</p></div></main>`;
+  $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { homeTab = b.dataset.tab; home(); });
+  try { homeTab === 'sites' ? await sitesView() : await auditsView(); } catch (e) { $('#content').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+const statusPill = a => a.status === 'draft' ? '<span class="pill r-low">In progress</span>' : a.status === 'submitted' ? '<span class="pill r-acc">With Frank</span>' : '<span class="pill r-compliant">Published</span>';
+async function sitesView() {
+  const { sites } = await api('/api/audit/sites');
+  $('#content').innerHTML = `${sites.length ? `<div class="card">${sites.map(s => {
+    const l = s.latest, h = (s.history || []).filter(x => x.score != null);
+    return `<div class="site"><div class="row between" style="align-items:flex-start"><div style="min-width:0"><h2>${esc(s.site)}</h2><div class="muted small">${esc(s.client)}${s.address ? ' · ' + esc(s.address) : ''}</div></div>
+      ${h.length ? `<div class="hist" title="Scores from earlier visits">${h.map(x => `<i style="height:${Math.max(3, x.score / 100 * 26)}px"></i>`).join('')}</div>` : ''}</div>
+      <div class="row small">${l ? `<span>Visit ${l.visit_no}</span>${statusPill(l)}${l.score != null ? `<b>${Number(l.score)}%</b>` : ''}<span class="muted">${fmtDate(l.submitted_at || l.started_at)}</span>` : '<span class="muted">No visits yet</span>'}
+        ${s.open_actions ? `<span class="pill r-medium">${s.open_actions} open action${s.open_actions > 1 ? 's' : ''}</span>` : ''}</div>
+      <div class="row">${l && l.status === 'draft' ? `<a class="btn" href="#/a/${l.id}">Continue visit ${l.visit_no}</a>` : `<button class="btn" data-start="${s.id}">Start ${l ? 'visit ' + (l.visit_no + 1) : 'first visit'}</button>`}
+        ${l && l.status !== 'draft' ? `<a class="btn ghost" href="#/a/${l.id}">Open last audit</a>` : ''}</div></div>`; }).join('')}</div>` : '<p class="muted">No sites yet. Add the first one below.</p>'}
+    <details class="card" style="margin-top:1rem" ${sites.length ? '' : 'open'}><summary class="pad" style="font-weight:700;cursor:pointer">Add a site</summary><form class="pad" id="sf" style="padding-top:0">
+      <label class="l" for="s-client">Client</label><input type="text" id="s-client" required>
+      <label class="l" for="s-site">Site name</label><input type="text" id="s-site" required>
+      <label class="l" for="s-address">Address</label><input type="text" id="s-address">
+      <label class="l" for="s-manager">Site manager</label><input type="text" id="s-manager">
+      <button class="btn" style="margin-top:1rem">Add site</button></form></details>`;
+  $('#sf').onsubmit = async e => { e.preventDefault(); try { await api('/api/audit/sites', { client: $('#s-client').value, site: $('#s-site').value, address: $('#s-address').value, manager: $('#s-manager').value }); toast('Site added.'); home(); } catch (x) { toast(x.message); } };
+  document.querySelectorAll('[data-start]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const loc = await new Promise(res => { if (!navigator.geolocation) return res(null); const t = setTimeout(() => res(null), 3000); navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, () => { clearTimeout(t); res(null); }, { timeout: 2800 }); });
+    try { const r = await api('/api/audits', { site_id: Number(b.dataset.start), location: loc }); window.location.hash = '#/a/' + r.id; } catch (x) { toast(x.message); b.disabled = false; }
+  });
+}
+async function auditsView() {
+  const { audits } = await api('/api/audits');
+  $('#content').innerHTML = audits.length ? `<div class="card">${audits.map(a => `<a class="sumrow" href="#/a/${a.id}" style="text-decoration:none;color:inherit"><span><b>${esc(a.site)} · visit ${a.visit_no}</b><span class="s">${esc(a.client)} · ${esc(a.auditor || '')} · ${fmtDate(a.submitted_at || a.started_at)}</span></span><span class="row" style="gap:.4rem">${a.score != null ? `<b>${a.score}%</b>` : ''}${statusPill(a)}</span></a>`).join('')}</div>` : '<p class="muted">No audits yet.</p>';
+}
+
+// ---------- the audit ----------
+const secData = id => (S.audit.data.sections[id] ||= {});
+const readOnly = () => S.audit.status === 'published';
+const need = id => (S.missing.find(m => m.section === id) || { need: [] }).need;
+const touched = s => { const d = S.audit.data.sections[s.id] || {}; return d.rating || d.note || S.photos.some(p => p.section === s.id); };
+function queueSave() { dirty = true; setSaved('Saving…'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
+async function save() {
+  if (!S || saving || readOnly()) return; saving = true; dirty = false; clearTimeout(saveTimer); saveTimer = null;
+  try { const r = await api('/api/audits/' + S.audit.id, { data: S.audit.data }, 'PUT'); S.live_score = r.live_score; S.missing = r.missing; setSaved('Saved'); paintProgress(); paintTodo(); }
+  catch (e) { dirty = true; setSaved('Not saved, will retry'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000); }
+  finally { saving = false; if (dirty && !saveTimer) saveTimer = setTimeout(save, 500); }
+}
+function setSaved(t) { const el = $('#saved'); if (el) el.textContent = t; }
+// Re-read photos, actions and what is missing, keeping what has been typed on this phone.
+async function refresh() { if (dirty && !readOnly()) await save(); const at = S.at, data = S.audit.data, ro = S.audit.status; const n = await api('/api/audits/' + S.audit.id); if (n.audit.status === ro && ro !== 'published') n.audit.data = data; n.at = at; S = n; }
+
+async function openAudit(id) {
+  $('#root').innerHTML = `<header class="top">${wordmark}</header><main class="wrap"><p class="muted">Loading…</p></main>`;
+  try { S = await api('/api/audits/' + id); } catch (e) { $('#root').innerHTML = `<header class="top">${wordmark}<a href="#/">Back</a></header><main class="wrap"><div class="err">${esc(e.message)}</div></main>`; return; }
+  if (S.audit.status === 'draft') { const i = S.template.sections.findIndex(s => need(s.id).length); S.at = i < 0 ? 'summary' : i; } else S.at = 'summary';
+  paint();
+}
+function shell(inner, foot) {
+  $('#root').innerHTML = `<header class="top"><a href="#/" aria-label="Back to sites">‹ Sites</a><div class="ctx"><b>${esc(S.site.site)}</b><span>${esc(S.site.client)} · Visit ${S.audit.visit_no}</span></div><span class="saved" id="saved">${readOnly() ? 'Published' : 'Saved'}</span></header>
+    <main class="wrap">${inner}</main>${foot ? `<div class="foot"><div class="in">${foot}</div></div>` : ''}`;
+}
+function progHTML() {
+  return `<div class="prog" id="prog">${S.template.sections.map((s, i) => `<button data-go="${i}" class="${need(s.id).length ? (touched(s) ? 'part' : '') : 'done'} ${S.at === i ? 'cur' : ''}" aria-label="Section ${i + 1}: ${esc(s.title)}"></button>`).join('')}</div>`;
+}
+function paintProgress() { const p = $('#prog'); if (p) { p.outerHTML = progHTML(); bindGo(); } }
+function bindGo() { document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { S.at = b.dataset.go === 'summary' ? 'summary' : Number(b.dataset.go); paint(); window.scrollTo(0, 0); }); }
+function paint() { S.at === 'summary' ? paintSummary() : paintSection(); }
+function paintTodo() {
+  const el = $('#todo'); if (!el || S.at === 'summary') return;
+  const n = need(S.template.sections[S.at].id);
+  el.innerHTML = n.length && !readOnly() ? `<div class="todo"><b>Still to do in this section</b><ul>${n.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+}
+const micSVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0" stroke="currentColor" stroke-width="2" fill="none"/><rect x="11" y="18" width="2" height="4"/></svg>';
+const canTalk = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+function paintSection() {
+  const i = S.at, s = S.template.sections[i], d = secData(s.id), ro = readOnly(), dis = ro ? 'disabled' : '';
+  const photos = S.photos.filter(p => p.section === s.id), extras = photos.filter(p => !p.slot);
+  const carried = S.carried.filter(c => c.section === s.id), actions = S.actions.filter(a => a.section === s.id);
+  const na = d.rating === 'na';
+  const docks = S.template.docks;
+  shell(`${progHTML()}
+    <div class="mono">Section ${i + 1} of ${S.template.sections.length}${Number(s.weight) > 1 ? ' · high risk, counts ×' + Number(s.weight) : ''}</div>
+    <h1 style="margin:.2rem 0 .7rem">${esc(s.title)}</h1>
+    <details class="look"><summary>What to look at</summary><p>${esc(s.question)}</p></details>
+
+    ${carried.length ? `<div class="block"><h3>Still open from earlier visits</h3><div class="stack" style="gap:.5rem">${carried.map(c => { const v = (d.carried || {})[c.id]; return `<div class="carried"><div><p>${esc(c.issue)}</p><p class="small muted">Raised on visit ${c.visit_no}, ${fmtDate(c.created_at)}${c.rating ? ' · ' + RLABEL[c.rating] : ''}</p></div>
+        <div class="ask"><button class="choice closed ${v === 'closed' ? 'on' : ''}" data-carry="${c.id}|closed" ${dis}>Closed out</button><button class="choice open ${v === 'open' ? 'on' : ''}" data-carry="${c.id}|open" ${dis}>Still open</button></div>
+        ${v === 'closed' ? `<input type="text" data-carrynote="${c.id}" placeholder="How it was closed out (optional)" value="${esc((d.carriedNotes || {})[c.id] || '')}" aria-label="How it was closed out" ${dis}>` : ''}</div>`; }).join('')}</div></div>` : ''}
+
+    ${na ? `<div class="block"><div class="card pad stack"><div class="row between"><h3>This section does not apply to this site</h3>${ro ? '' : '<button class="btn sm ghost" id="un-na">Undo</button>'}</div>
+        <div><label class="l" for="na-reason" style="margin-top:0">Why not?</label><textarea id="na-reason" ${dis}>${esc(d.naReason || '')}</textarea></div></div></div>` : `
+    <div class="block"><h3>Photos needed</h3>${(s.photos || []).map(p => { const ph = photos.find(x => x.slot === p.id), skip = (d.skips || {})[p.id];
+      return `<div class="shot ${ph || skip != null ? '' : 'need'}"><div class="ph">${ph ? `<img src="/api/audit/photos/${ph.id}" alt="">` : skip != null ? 'Not on this site' : 'No photo yet'}</div><div><b>${esc(p.label)}</b>
+        ${ro ? '' : ph ? `<div class="row" style="margin-top:.4rem"><label class="btn sm ghost filebtn">Retake<input type="file" accept="image/*" capture="environment" data-shot="${p.id}" data-replace="${ph.id}"></label></div>`
+        : skip != null ? `<input type="text" data-skip="${p.id}" value="${esc(skip)}" placeholder="Why is there nothing to photograph?" aria-label="Why there is nothing to photograph" style="margin-top:.4rem"><button class="btn sm ghost" data-unskip="${p.id}" style="margin-top:.4rem">Take the photo instead</button>`
+        : `<div class="row" style="margin-top:.45rem"><label class="btn sm filebtn">Take photo<input type="file" accept="image/*" capture="environment" data-shot="${p.id}"></label><button class="btn sm ghost" data-doskip="${p.id}">Not on this site</button></div>`}</div></div>`; }).join('') || '<p class="muted small">No set photos for this section.</p>'}
+      <div class="extras" style="margin-top:.6rem">${extras.map(p => `<figure><img src="/api/audit/photos/${p.id}" alt="Extra photo">${ro ? '' : `<button class="x" data-rmphoto="${p.id}" aria-label="Remove photo">×</button>`}</figure>`).join('')}</div>
+      ${ro ? '' : `<label class="btn sm ghost filebtn" style="margin-top:.6rem">Add another photo<input type="file" accept="image/*" capture="environment" multiple data-shot=""></label>`}</div>
+
+    <div class="block"><h3>Rating</h3><div class="rate">${RATINGS.map(r => `<button class="${r} ${d.rating === r ? 'on' : ''}" data-rate="${r}" ${dis}>${RLABEL[r]}<small>${Number(docks[r]) ? (Number(docks[r]) >= 100 ? 'loses the section' : 'docks ' + Number(docks[r]) + '%') : 'full marks'}</small></button>`).join('')}</div>
+      ${ro ? '' : `<button class="btn sm ghost" id="do-na" style="margin-top:.6rem">This section does not apply here</button>`}</div>
+
+    <div class="block"><h3>What you found${d.rating && d.rating !== 'compliant' ? '' : ' <span class="faint small" style="font-weight:500">optional when compliant</span>'}</h3>
+      <div class="talk"><textarea id="note" placeholder="${canTalk ? 'Press the mic and talk, or type' : 'Type, or use the mic on your keyboard'}" ${dis}>${esc(d.note || '')}</textarea>${canTalk && !ro ? `<button class="mic" id="mic" aria-label="Talk">${micSVG}</button>` : ''}</div></div>
+
+    <div class="block"><h3>Actions needed</h3>${actions.map(a => `<div class="act"><p>${esc(a.issue)}</p>${ro ? '' : `<button class="btn sm ghost" data-rmact="${a.id}" aria-label="Remove action">×</button>`}</div>`).join('') || '<p class="muted small">None yet.</p>'}
+      ${ro ? '' : `<form id="af" class="row" style="margin-top:.5rem;flex-wrap:nowrap"><input type="text" id="act-new" placeholder="What needs doing?" aria-label="New action"><button class="btn sm">Add</button></form>`}</div>`}
+    <div id="todo"></div>`,
+    `<button class="btn ghost" data-go="${i > 0 ? i - 1 : 'summary'}">${i > 0 ? 'Back' : 'Overview'}</button><button class="btn" data-go="${i < S.template.sections.length - 1 ? i + 1 : 'summary'}">${i < S.template.sections.length - 1 ? 'Next section' : 'Finish'}</button>`);
+  bindGo(); paintTodo();
+  if (ro) return;
+  const repaint = () => { const y = window.scrollY; paintSection(); window.scrollTo(0, y); };
+  document.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => { d.rating = b.dataset.rate; queueSave(); repaint(); });
+  $('#do-na') && ($('#do-na').onclick = () => { d.prevRating = d.rating; d.rating = 'na'; queueSave(); repaint(); });
+  $('#un-na') && ($('#un-na').onclick = () => { d.rating = d.prevRating || null; delete d.prevRating; queueSave(); repaint(); });
+  $('#na-reason') && ($('#na-reason').oninput = e => { d.naReason = e.target.value; queueSave(); });
+  $('#note') && ($('#note').oninput = e => { d.note = e.target.value; queueSave(); });
+  document.querySelectorAll('[data-carry]').forEach(b => b.onclick = () => { const [id, v] = b.dataset.carry.split('|'); (d.carried ||= {})[id] = v; queueSave(); repaint(); });
+  document.querySelectorAll('[data-carrynote]').forEach(el => el.oninput = () => { (d.carriedNotes ||= {})[el.dataset.carrynote] = el.value; queueSave(); });
+  document.querySelectorAll('[data-doskip]').forEach(b => b.onclick = () => { (d.skips ||= {})[b.dataset.doskip] = ''; queueSave(); repaint(); const el = document.querySelector(`[data-skip="${b.dataset.doskip}"]`); el && el.focus(); });
+  document.querySelectorAll('[data-unskip]').forEach(b => b.onclick = () => { delete d.skips[b.dataset.unskip]; queueSave(); repaint(); });
+  document.querySelectorAll('[data-skip]').forEach(el => el.oninput = () => { d.skips[el.dataset.skip] = el.value; queueSave(); });
+  document.querySelectorAll('[data-shot]').forEach(el => el.onchange = async () => {
+    const files = [...el.files]; if (!files.length) return;
+    toast(files.length > 1 ? 'Saving photos…' : 'Saving photo…');
+    try {
+      for (const f of files) {
+        const image = await shrink(f);
+        await api(`/api/audits/${S.audit.id}/photos`, { section: s.id, slot: el.dataset.shot || null, image });
+        if (el.dataset.replace) await api('/api/audit/photos/' + el.dataset.replace, null, 'DELETE');
+      }
+      if (el.dataset.shot && d.skips) delete d.skips[el.dataset.shot];
+      await refresh(); toast('Photo saved.');
+    } catch (e) { toast('Photo not saved: ' + e.message + ' Try again when you have signal.'); }
+    repaint();
+  });
+  document.querySelectorAll('[data-rmphoto]').forEach(b => b.onclick = async () => { try { await api('/api/audit/photos/' + b.dataset.rmphoto, null, 'DELETE'); await refresh(); repaint(); } catch (e) { toast(e.message); } });
+  document.querySelectorAll('[data-rmact]').forEach(b => b.onclick = async () => { try { await api('/api/audit/actions/' + b.dataset.rmact, null, 'DELETE'); await refresh(); repaint(); } catch (e) { toast(e.message); } });
+  $('#af') && ($('#af').onsubmit = async e => { e.preventDefault(); const v = $('#act-new').value.trim(); if (!v) return; try { await api(`/api/audits/${S.audit.id}/actions`, { section: s.id, issue: v }); await refresh(); repaint(); } catch (x) { toast(x.message); } });
+  $('#mic') && talk($('#mic'), $('#note'), v => { d.note = v; queueSave(); });
+}
+
+// Talk button: speech is typed into the box as it is heard.
+function talk(btn, box, onText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+  btn.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = 'en-GB'; rec.interimResults = true; rec.continuous = true;
+    const base = box.value ? box.value.replace(/\s*$/, ' ') : '';
+    rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; box.value = base + t.trim().replace(/^./, c => c.toUpperCase()); onText(box.value); };
+    rec.onend = () => { rec = null; btn.classList.remove('live'); };
+    rec.onerror = e => { if (e.error === 'not-allowed') toast('Allow the microphone for this page to use the talk button.'); };
+    btn.classList.add('live'); rec.start();
+  };
+}
+// Photos are shrunk on the phone before they are sent.
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.8)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That file could not be read as a photo.')); };
+    img.src = url;
+  });
+}
+
+function paintSummary() {
+  const a = S.audit, st = a.status, total = S.missing.length, ro = readOnly();
+  const counts = Object.fromEntries([...RATINGS, 'na'].map(r => [r, S.template.sections.filter(s => (a.data.sections[s.id] || {}).rating === r).length]));
+  const prev = S.previous.filter(p => p.score != null);
+  shell(`${progHTML()}
+    <div class="card pad"><div class="row between" style="align-items:flex-end"><div><div class="mono">${st === 'draft' ? 'Score so far' : 'Score'}</div><div class="big">${S.live_score == null ? '0' : S.live_score}%</div></div>
+      <div style="text-align:right">${st === 'draft' ? '<span class="pill r-low">In progress</span>' : st === 'submitted' ? '<span class="pill r-acc">Waiting for review</span>' : '<span class="pill r-compliant">Published</span>'}
+        ${prev.length ? `<div class="small muted" style="margin-top:.4rem">Last visit ${prev[0].score}%</div>` : ''}</div></div>
+      <div class="row" style="margin-top:.7rem;gap:.35rem">${[...RATINGS, 'na'].filter(r => counts[r]).map(r => `<span class="pill r-${r}">${counts[r]} ${RLABEL[r]}</span>`).join('')}</div></div>
+    <div class="card" style="margin-top:1rem">${S.template.sections.map((s, i) => { const d = a.data.sections[s.id] || {}, n = need(s.id);
+      return `<button class="sumrow" data-go="${i}"><span><b>${i + 1}. ${esc(s.title)}</b><span class="s">${n.length ? `${n.length} thing${n.length > 1 ? 's' : ''} to finish` : `${S.photos.filter(p => p.section === s.id).length} photos${S.actions.filter(x => x.section === s.id).length ? ' · ' + S.actions.filter(x => x.section === s.id).length + ' action(s)' : ''}`}${Number(s.weight) > 1 ? ' · counts ×' + Number(s.weight) : ''}</span></span>
+        <span class="pill r-${d.rating || 'none'}">${d.rating ? RLABEL[d.rating] : 'To do'}</span></button>`; }).join('')}</div>
+    <div class="card pad" style="margin-top:1rem"><label class="l" for="mgr" style="margin-top:0">Site manager seen on this visit</label><input type="text" id="mgr" value="${esc(a.data.manager || '')}" ${ro ? 'disabled' : ''}></div>
+    <div class="stack" style="margin-top:1rem">
+      ${st === 'draft' ? `<button class="btn block" id="submit" ${total ? 'disabled' : ''}>${total ? `${total} section${total > 1 ? 's' : ''} still to finish` : 'Send to Frank'}</button><button class="btn danger sm" id="del" style="justify-self:start">Delete this visit</button>` : ''}
+      ${st === 'submitted' ? `<button class="btn block" id="publish" ${total ? 'disabled' : ''}>Publish</button><div class="row"><button class="btn ghost" id="pdf">Download draft report</button><button class="btn ghost" id="return">Send back to the auditor</button></div><p class="small muted">Anything can still be changed before publishing: open a section to edit it.</p>` : ''}
+      ${st === 'published' ? `<button class="btn block" id="pdf">Download report (PDF)</button><p class="small muted">Published ${fmtDate(a.published_at)} by ${esc(a.published_by || '')}.</p>` : ''}
+    </div>`);
+  bindGo();
+  $('#mgr').oninput = e => { a.data.manager = e.target.value; queueSave(); };
+  const act = (sel, fn) => $(sel) && ($(sel).onclick = async () => { const b = $(sel); b.disabled = true; try { await save(); await fn(); } catch (e) { toast(e.message); b.disabled = false; } });
+  act('#submit', async () => { await api(`/api/audits/${a.id}/submit`, {}); await refresh(); S.at = 'summary'; paint(); toast('Sent to Frank for review.'); });
+  act('#publish', async () => { await api(`/api/audits/${a.id}/publish`, {}); await refresh(); S.at = 'summary'; paint(); toast('Published.'); });
+  act('#return', async () => { await api(`/api/audits/${a.id}/return`, {}); await refresh(); S.at = 'summary'; paint(); toast('Sent back.'); });
+  act('#pdf', async () => { toast('Building the report…'); await report(); $('#pdf').disabled = false; });
+  $('#del') && ($('#del').onclick = async () => { const b = $('#del'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to delete this visit and its photos'; return; } try { await api('/api/audits/' + a.id, null, 'DELETE'); location.hash = '#/'; } catch (e) { toast(e.message); } });
+}
+
+// ---------- the report ----------
+async function report() {
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, M = 15, CW = W - M * 2, a = S.audit, T = S.template, navy = [15, 26, 43];
+  const COL = { compliant: [30, 122, 74], low: [138, 109, 0], medium: [178, 90, 0], high: [179, 38, 30], na: [93, 102, 97] };
+  const docks = T.docks; let y = 0, page = 1;
+  const footer = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text(`${S.site.client} | ${S.site.site} | Visit ${a.visit_no}`, M, 289); doc.text(`Safety Simplified Ltd | Page ${page}`, W - M, 289, { align: 'right' }); };
+  const newPage = () => { footer(); doc.addPage(); page++; y = 18; };
+  const room = h => { if (y + h > 278) newPage(); };
+  const text = (t, size, style, color, x, w, lh) => { doc.setFont('helvetica', style || 'normal'); doc.setFontSize(size); doc.setTextColor(...(color || [24, 32, 27])); const lines = doc.splitTextToSize(String(t || ''), w || CW); for (const l of lines) { room(lh || size * 0.45); doc.text(l, x || M, y); y += lh || size * 0.45; } };
+  const chip = (r, x, yy) => { const label = RLABEL[r] || 'Not rated'; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); const w = doc.getTextWidth(label) + 5; doc.setFillColor(...(COL[r] || [120, 120, 120])); doc.roundedRect(x, yy - 3.8, w, 5.4, 1.2, 1.2, 'F'); doc.setTextColor(255); doc.text(label, x + 2.5, yy); return w; };
+  const when = fmtDate(a.submitted_at || a.started_at);
+
+  // cover band
+  doc.setFillColor(...navy); doc.rect(0, 0, W, 46, 'F');
+  doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text(T.name || 'Standard General Audit', M, 20);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(`${S.site.client}, ${S.site.site}`, M, 29); doc.setFontSize(9.5); doc.setTextColor(184, 196, 214); doc.text(`Visit ${a.visit_no} | ${when}${a.status !== 'published' ? ' | DRAFT, not yet published' : ''}`, M, 36);
+  doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Safety Simplified Ltd', W - M, 20, { align: 'right' });
+  y = 56;
+  const meta = [['Client', S.site.client], ['Site', S.site.site], ['Address', S.site.address || ''], ['Conducted on', when], ['Prepared by', a.auditor || ''], ['Site manager', a.data.manager || S.site.manager || '']].filter(m => m[1]);
+  meta.forEach((m, i) => { const x = M + (i % 2) * (CW / 2), yy = y + Math.floor(i / 2) * 11; doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(110); doc.text(m[0].toUpperCase(), x, yy); doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(24, 32, 27); doc.text(doc.splitTextToSize(m[1], CW / 2 - 4)[0], x, yy + 4.6); });
+  y += Math.ceil(meta.length / 2) * 11 + 4;
+  // score
+  doc.setFillColor(244, 241, 234); doc.roundedRect(M, y, CW, 26, 2, 2, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(30); doc.setTextColor(...navy); doc.text(`${S.live_score == null ? 0 : S.live_score}%`, M + 6, y + 17);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(75, 85, 80); doc.text('Overall score', M + 6, y + 22.5);
+  let cx = M + 52; for (const r of [...RATINGS, 'na']) { const n = T.sections.filter(s => (a.data.sections[s.id] || {}).rating === r).length; if (!n) continue; doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...COL[r]); doc.text(String(n), cx, y + 12); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(75, 85, 80); doc.text(RLABEL[r], cx, y + 17); cx += Math.max(22, doc.getTextWidth(RLABEL[r]) + 8); }
+  const prev = S.previous.filter(p => p.score != null).slice(0, 4).reverse();
+  if (prev.length) { doc.setFontSize(8); doc.setTextColor(75, 85, 80); doc.text('Earlier visits: ' + prev.map(p => `visit ${p.visit_no}, ${p.score}%`).join('; '), M + 52, y + 22.5); }
+  y += 34;
+  text('Each section is rated Compliant, Low, Medium or High. ' + `Low removes ${docks.low}% of the section's marks, Medium ${docks.medium}% and High ${Number(docks.high) >= 100 ? 'all of them' : docks.high + '%'}. Higher risk sections count for more of the overall score.`, 8.5, 'normal', [75, 85, 80], M, CW, 4);
+  y += 4;
+  // section table
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(110); doc.text('SECTION', M, y); doc.text('WEIGHT', M + 128, y); doc.text('RATING', M + 146, y); y += 2; doc.setDrawColor(210); doc.line(M, y, W - M, y); y += 5;
+  T.sections.forEach((s, i) => { const d = a.data.sections[s.id] || {}; room(7); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(24, 32, 27); doc.text(doc.splitTextToSize(`${i + 1}. ${s.title}`, 122)[0], M, y); doc.text('x' + Number(s.weight), M + 128, y); chip(d.rating, M + 146, y); y += 2.2; doc.setDrawColor(232); doc.line(M, y, W - M, y); y += 4.8; });
+
+  // actions
+  const openNow = [...S.actions.map(x => ({ ...x, visit: a.visit_no, rating: (a.data.sections[x.section] || {}).rating })), ...S.carried.filter(c => ((a.data.sections[c.section] || {}).carried || {})[c.id] !== 'closed').map(c => ({ ...c, visit: c.visit_no }))];
+  const closedNow = S.carried.filter(c => ((a.data.sections[c.section] || {}).carried || {})[c.id] === 'closed');
+  const title = id => (T.sections.find(s => s.id === id) || {}).title || id;
+  newPage(); text('Actions', 14, 'bold', navy, M, CW, 7); y += 2;
+  if (!openNow.length) text('No actions are open for this site.', 10, 'normal');
+  const order = { high: 0, medium: 1, low: 2 };
+  openNow.sort((p, q) => (order[p.rating] ?? 3) - (order[q.rating] ?? 3)).forEach(x => { room(14); const w = x.rating && x.rating !== 'compliant' ? chip(x.rating, M, y) + 3 : 0; doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(75, 85, 80); doc.text(`${title(x.section)}${x.visit !== a.visit_no ? ` | open since visit ${x.visit}` : ''}`, M + w, y); y += 5; text(x.issue, 10, 'normal', null, M, CW, 4.6); y += 3; });
+  if (closedNow.length) { y += 3; text('Closed out on this visit', 11, 'bold', navy, M, CW, 6); y += 1; closedNow.forEach(c => { const note = ((a.data.sections[c.section] || {}).carriedNotes || {})[c.id]; text(`${title(c.section)} (raised visit ${c.visit_no}): ${c.issue}${note ? ' Closed: ' + note : ''}`, 9.5, 'normal', null, M, CW, 4.5); y += 2; }); }
+
+  // sections with photos
+  const imgs = {};
+  await Promise.all(S.photos.map(async p => { try { const b = await (await fetch('/api/audit/photos/' + p.id, { credentials: 'same-origin' })).blob(); const url = URL.createObjectURL(b); const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); imgs[p.id] = { data: c.toDataURL('image/jpeg', 0.72), r: im.height / im.width }; URL.revokeObjectURL(url); } catch (e) {} }));
+  newPage(); text('Findings by section', 14, 'bold', navy, M, CW, 7); y += 3;
+  T.sections.forEach((s, i) => {
+    const d = a.data.sections[s.id] || {}; room(26);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...navy); const tl = doc.splitTextToSize(`${i + 1}. ${s.title}`, CW - 34); doc.text(tl, M, y); chip(d.rating, W - M - 30, y); y += tl.length * 5 + 1.5;
+    if (d.rating === 'na') text('Not applicable: ' + (d.naReason || ''), 10, 'normal');
+    else {
+      text(d.note || (d.rating === 'compliant' ? 'Arrangements were found to be compliant at the time of the visit.' : ''), 10, 'normal', null, M, CW, 4.7);
+      const acts = S.actions.filter(x => x.section === s.id); if (acts.length) { y += 1.5; text('Action needed', 8.5, 'bold', [110, 110, 110], M, CW, 4.4); acts.forEach(x => text('• ' + x.issue, 10, 'normal', null, M + 1, CW - 1, 4.7)); }
+      const skips = (s.photos || []).filter(p => (d.skips || {})[p.id] && !S.photos.some(x => x.section === s.id && x.slot === p.id)); skips.forEach(p => { y += 1; text(`${p.label}: not on this site. ${d.skips[p.id]}`, 9, 'italic', [75, 85, 80], M, CW, 4.3); });
+      const ph = S.photos.filter(p => p.section === s.id && imgs[p.id]); const pw = (CW - 6) / 2; y += 2.5;
+      for (let k = 0; k < ph.length; k += 2) { const rowP = ph.slice(k, k + 2), hs = rowP.map(p => Math.min(pw * imgs[p.id].r, 78)), h = Math.max(...hs); room(h + 9);
+        rowP.forEach((p, j) => { const hh = hs[j], ww = hh / imgs[p.id].r, x = M + j * (pw + 6); doc.addImage(imgs[p.id].data, 'JPEG', x, y, ww, hh); const lab = p.slot ? ((s.photos || []).find(q => q.id === p.slot) || {}).label : 'Additional photo'; doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(75, 85, 80); doc.text(doc.splitTextToSize(lab || '', pw)[0], x, y + h + 4); });
+        y += h + 8; }
+    }
+    y += 5; if (y < 272) { doc.setDrawColor(226); doc.line(M, y - 2.5, W - M, y - 2.5); y += 3; }
+  });
+  room(30); y += 4; doc.setDrawColor(200); doc.line(M, y, W - M, y); y += 7;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(110); doc.text('AUDITOR', M, y); doc.text(a.status === 'published' ? 'REVIEWED AND PUBLISHED BY' : 'REVIEW', M + CW / 2, y); y += 5;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(24, 32, 27); doc.text(a.auditor || '', M, y); doc.text(a.status === 'published' ? `${a.published_by || ''}, ${fmtDate(a.published_at)}` : 'Awaiting review', M + CW / 2, y);
+  footer();
+  const clean = t => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  doc.save(`${clean(S.site.client)} - ${clean(S.site.site)} - Audit visit ${a.visit_no} - ${when}.pdf`);
+}
+
+// ---------- the questions: wording, weights and required photos ----------
+async function questions() {
+  $('#root').innerHTML = `<header class="top"><a href="#/">‹ Audits</a><span class="wordmark" style="font-size:1rem">Audit questions</span><span></span></header><main class="wrap"><p class="muted">Loading…</p></main>`;
+  const { template: T, version } = await api('/api/audit/template');
+  const slug = t => (String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'photo');
+  const draw = () => {
+    $('main').innerHTML = `<p class="muted small" style="margin-bottom:1rem">Version ${version}. Changes apply to visits started after you save. Visits already started keep the questions they began with.</p>
+      <div class="card pad" style="margin-bottom:1rem"><h3 style="margin-bottom:.5rem">What each rating docks from a section</h3><div class="row">${RATINGS.map(r => `<label class="small" style="display:grid;gap:.2rem">${RLABEL[r]} %<input type="text" inputmode="numeric" data-dock="${r}" value="${Number(T.docks[r])}" style="width:84px"></label>`).join('')}</div></div>
+      <div class="card">${T.sections.map((s, i) => `<div class="set-sec"><div class="set-grid"><div><label class="l" for="t${i}" style="margin-top:0">${i + 1}. Section</label><input type="text" id="t${i}" data-f="title" data-i="${i}" value="${esc(s.title)}"></div>
+        <div><label class="l" for="w${i}" style="margin-top:0">Counts</label><select id="w${i}" data-f="weight" data-i="${i}">${[1, 2, 3].map(n => `<option value="${n}" ${Number(s.weight) === n ? 'selected' : ''}>${n === 1 ? 'Normal' : n === 2 ? 'Double' : 'Triple'}</option>`).join('')}</select></div></div>
+        <label class="l" for="q${i}">What to look at</label><textarea id="q${i}" data-f="question" data-i="${i}" rows="4">${esc(s.question)}</textarea>
+        <label class="l" for="p${i}">Photos needed, one per line</label><textarea id="p${i}" data-f="photos" data-i="${i}" rows="${Math.max(2, (s.photos || []).length + 1)}">${esc((s.photos || []).map(p => p.label).join('\n'))}</textarea></div>`).join('')}</div>
+      <div id="qerr" style="margin-top:1rem"></div><button class="btn block" id="qsave" style="margin-top:1rem">Save questions</button>`;
+    document.querySelectorAll('[data-f]').forEach(el => el.oninput = () => { const s = T.sections[Number(el.dataset.i)];
+      if (el.dataset.f === 'photos') { const old = s.photos || [], used = new Set(); s.photos = el.value.split('\n').map(x => x.trim()).filter(Boolean).map(label => { const keep = old.find(p => p.label === label && !used.has(p.id)); let id = keep ? keep.id : slug(label); while (used.has(id)) id += '-2'; used.add(id); return { id, label }; }); }
+      else s[el.dataset.f] = el.dataset.f === 'weight' ? Number(el.value) : el.value; });
+    document.querySelectorAll('[data-f=weight]').forEach(el => el.onchange = el.oninput);
+    document.querySelectorAll('[data-dock]').forEach(el => el.oninput = () => { T.docks[el.dataset.dock] = Number(el.value); });
+    $('#qsave').onclick = async () => { try { await api('/api/audit/template', { template: T }, 'PUT'); toast('Questions saved.'); questions(); } catch (e) { $('#qerr').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+  };
+  draw();
+}
+
+async function route() {
+  if (!me) { try { me = (await api('/api/me')).user; } catch (e) {} if (!me) return login(); }
+  if (S && dirty) await save();
+  const h = location.hash.replace(/^#\/?/, ''); const m = /^a\/(\d+)$/.exec(h);
+  if (m) return openAudit(Number(m[1]));
+  if (h === 'questions') return questions().catch(e => toast(e.message));
+  home();
+}
+window.addEventListener('hashchange', route);
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+route();
+</script>
+</body>
+</html>
