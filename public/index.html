@@ -245,8 +245,8 @@ async function packs(flash) {
 async function staff(flash) {
   frame('Staff', 'Everyone at Safety Simplified who can log in to Tresor.');
   let d; try { d = await api('/api/staff'); } catch (e) { $('#content').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
-  if (!d.enabled) { $('#content').innerHTML = '<div class="note warnn">Tresor has no database yet, so everyone is still on the shared password.</div>'; return; }
-  const state = p => p.status === 'own' ? '<span class="pill ok">Own password</span>' : p.status === 'shared' ? '<span class="pill warn">Still on the shared password</span>' : '<span class="pill off">Not chosen a password yet</span>';
+  if (!d.enabled) { $('#content').innerHTML = '<div class="note warnn">Tresor has no database yet, so staff logins are off.</div>'; return; }
+  const state = p => p.status === 'own' ? '<span class="pill ok">Own password</span>' : '<span class="pill warn">Not chosen a password yet</span>';
   const row = p => `<tr><td><b>${esc(p.name)}</b>${p.you ? ' <span class="tag">You</span>' : ''}<div class="small muted">${esc(p.email)}</div></td>
     <td>${state(p)}<div class="small muted">${p.last_login ? `Last logged in ${ago(p.last_login)}` : 'Not logged in yet'}</div></td>
     <td>${p.link ? `<div class="linkout" style="word-break:break-all;max-width:420px">${esc(p.link)}</div><div class="small muted">One use, runs out ${fmtDate(p.link_expires)}</div>` : '<span class="small muted">No link waiting</span>'}</td>
