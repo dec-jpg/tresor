@@ -2,7 +2,13 @@
 
 Safety Simplified's own side: every client portal in one place, read from each portal's Tresor feed.
 
-Hosted on Railway (Node.js, no database). Variables: `TRESOR_KEY` (same key as the portals), `TRESOR_PASSWORD`, `TRESOR_USERS` (`email:Name;email:Name`), `SESSION_SECRET`. Clients are listed in `clients.json`.
+Hosted on Railway (Node.js and Postgres). Variables: `TRESOR_KEY` (same key as the portals), `SESSION_SECRET`, `DATABASE_URL`. Clients are listed in `clients.json`.
+
+## Staff logins
+
+Each person has their own login and chooses their own password, the same way the Elevate portal does it. On the Staff page, add someone (or press "Make a link" beside their name) and send them the link. It works once and lasts 14 days: they open it, choose a password of 10 characters or more, and they are in. Passwords are stored hashed, and nobody else sets or sees them. "Reset password link" is the way back in for anyone who forgets theirs.
+
+There is no shared password. `TRESOR_USERS` (`email:Name;email:Name`) only names the first people: the first time this runs, each of them gets a one-use link, printed once in the Railway start-up log. Everyone after that is added from the Staff page. `TRESOR_PASSWORD` is no longer used.
 
 ## Policy packs
 
