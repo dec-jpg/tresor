@@ -114,11 +114,11 @@ function login(msg) {
 
 function frame(title, sub, extra) {
   const view = location.hash.replace(/^#\/?/, '') || '';
-  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a><a href="/audit">Audits</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
+  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a><a href="/audit">Audits</a><a href="#/staff" class="${view === 'staff' ? 'on' : ''}">Staff</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
     <main class="wrap"><div class="bar"><div><h1>${esc(title)}</h1><p class="muted small" id="asof">${sub || ''}</p></div><div id="bar-extra">${extra || ''}</div></div><div id="content"></div></main>`;
   $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
 }
-function route() { if (!me) return login(); const view = location.hash.replace(/^#\/?/, ''); if (view === 'policies') return policies(); if (view === 'packs') return packs(); return shell(); }
+function route() { if (!me) return login(); const view = location.hash.replace(/^#\/?/, ''); if (view === 'policies') return policies(); if (view === 'packs') return packs(); if (view === 'staff') return staff(); return shell(); }
 window.addEventListener('hashchange', () => { if (me) route(); });
 
 async function shell(fresh) {
@@ -239,6 +239,33 @@ async function packs(flash) {
   document.querySelectorAll('[data-copy]').forEach(b => { b.onclick = async () => { await copy(b.dataset.copy); b.textContent = 'Copied'; }; });
   document.querySelectorAll('[data-del]').forEach(b => { b.onclick = async () => { if (!confirm('Remove this pack? The client\'s link will stop working.')) return; try { await api(`/api/packs/${b.dataset.del}/delete`, {}); packs(); } catch (e) { alert(e.message); } }; });
   document.querySelectorAll('[data-refile]').forEach(b => { b.onclick = async () => { b.textContent = 'Filing...'; try { await api(`/api/packs/${b.dataset.refile}/refile`, {}); packs(); } catch (e) { alert(e.message); packs(); } }; });
+}
+
+// ---- staff: who can log in. Each person chooses their own password from a one-use link. ----
+async function staff(flash) {
+  frame('Staff', 'Everyone at Safety Simplified who can log in to Tresor.');
+  let d; try { d = await api('/api/staff'); } catch (e) { $('#content').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
+  if (!d.enabled) { $('#content').innerHTML = '<div class="note warnn">Tresor has no database yet, so everyone is still on the shared password.</div>'; return; }
+  const state = p => p.status === 'own' ? '<span class="pill ok">Own password</span>' : p.status === 'shared' ? '<span class="pill warn">Still on the shared password</span>' : '<span class="pill off">Not chosen a password yet</span>';
+  const row = p => `<tr><td><b>${esc(p.name)}</b>${p.you ? ' <span class="tag">You</span>' : ''}<div class="small muted">${esc(p.email)}</div></td>
+    <td>${state(p)}<div class="small muted">${p.last_login ? `Last logged in ${ago(p.last_login)}` : 'Not logged in yet'}</div></td>
+    <td>${p.link ? `<div class="linkout" style="word-break:break-all;max-width:420px">${esc(p.link)}</div><div class="small muted">One use, runs out ${fmtDate(p.link_expires)}</div>` : '<span class="small muted">No link waiting</span>'}</td>
+    <td style="white-space:nowrap">${p.link ? `<button class="linkbtn" data-copy="${esc(p.link)}">Copy link</button> · ` : ''}<button class="linkbtn" data-link="${esc(p.email)}" data-name="${esc(p.name)}">${p.link ? 'New link' : p.status === 'own' ? 'Reset password link' : 'Make a link'}</button>${p.you ? '' : ` · <button class="linkbtn" data-del="${p.id}" data-name="${esc(p.name)}">Remove</button>`}</td></tr>`;
+  $('#content').innerHTML = `${flash || ''}
+    <div class="section"><h2>Who can log in</h2><table><thead><tr><th>Person</th><th>Login</th><th>Link to choose a password</th><th></th></tr></thead><tbody>${d.staff.map(row).join('')}</tbody></table></div>
+    <div class="section"><h2>Add someone</h2><div class="packform"><div class="two"><div><label for="st-name" style="margin-top:0">Name</label><input id="st-name" placeholder="e.g. Hannah"></div><div><label for="st-email" style="margin-top:0">Email</label><input id="st-email" type="email" placeholder="name@safety-simplified.com"></div></div>
+      <div id="st-msg" style="margin-top:.9rem"></div><p style="margin:1rem 0 0"><button class="btn" id="st-add">Add and make their link</button></p>
+      <p class="small muted" style="margin:.8rem 0 0">They get a link that works once and lasts ${d.linkDays} days. They open it, choose their own password and they are in. Send it however suits (WhatsApp, text, email).</p></div></div>
+    <div class="section"><h2>Change my password</h2><div class="packform"><div class="two"><div><label for="pw-now" style="margin-top:0">Current password</label><input id="pw-now" type="password" autocomplete="current-password"></div><div><label for="pw-next" style="margin-top:0">New password (10 characters or more)</label><input id="pw-next" type="password" autocomplete="new-password"></div></div>
+      <div id="pw-msg" style="margin-top:.9rem"></div><p style="margin:1rem 0 0"><button class="btn ghost" id="pw-go">Change password</button></p></div></div>`;
+  const copy = async t => { try { await navigator.clipboard.writeText(t); } catch (e) { prompt('Copy this:', t); } };
+  const made = (name, r) => { window.__staffLink = r.link; staff(`<div class="note ok" style="margin-bottom:1rem">Link ready for ${esc(name)}. Send it to them: it works once.
+    <div class="linkout" style="margin:.5rem 0;word-break:break-all">${esc(r.link)}</div><button class="btn ghost" onclick="navigator.clipboard.writeText(window.__staffLink);this.textContent='Copied'">Copy link</button></div>`); };
+  $('#st-add').onclick = async () => { const name = $('#st-name').value.trim(); try { made(name || $('#st-email').value.trim(), await api('/api/staff', { name, email: $('#st-email').value })); } catch (e) { $('#st-msg').innerHTML = `<div class="note err">${esc(e.message)}</div>`; } };
+  $('#pw-go').onclick = async () => { try { await api('/api/password', { current: $('#pw-now').value, next: $('#pw-next').value }); staff('<div class="note ok" style="margin-bottom:1rem">Password changed. Anywhere else you were logged in has been signed out.</div>'); } catch (e) { $('#pw-msg').innerHTML = `<div class="note err">${esc(e.message)}</div>`; } };
+  document.querySelectorAll('[data-copy]').forEach(b => { b.onclick = async () => { await copy(b.dataset.copy); b.textContent = 'Copied'; }; });
+  document.querySelectorAll('[data-link]').forEach(b => { b.onclick = async () => { try { made(b.dataset.name, await api('/api/staff', { email: b.dataset.link })); } catch (e) { alert(e.message); } }; });
+  document.querySelectorAll('[data-del]').forEach(b => { b.onclick = async () => { if (!confirm(`Remove ${b.dataset.name}? They will no longer be able to log in to Tresor.`)) return; try { await api(`/api/staff/${b.dataset.del}/remove`, {}); staff(); } catch (e) { alert(e.message); } }; });
 }
 
 api('/api/me').then(d => { me = d.user; me ? route() : login(); }).catch(() => login());
