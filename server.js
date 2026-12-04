@@ -32,7 +32,11 @@ async function feed(c) {
   try {
     const r = await fetch(c.url + '/api/tresor/summary', { headers: { 'x-tresor-key': KEY }, signal: ctl.signal });
     if (!r.ok) return { ...c, ok: false, error: `Portal answered ${r.status}` };
-    return { ...c, ok: true, ...(await r.json()) };
+    const out = { ...c, ok: true, ...(await r.json()) };
+    // Where we audit the client's sites, their open findings are our open audit actions, not the portal's own count.
+    const open = await auditFeed.openActions(c);
+    if (open != null && out.counts) out.counts.open_findings = open;
+    return out;
   } catch (e) { return { ...c, ok: false, error: e.name === 'AbortError' ? 'Portal did not answer in time' : 'Could not reach the portal' }; }
   finally { clearTimeout(t); }
 }
@@ -79,12 +83,50 @@ app.post('/api/libraries/:name/publish', needUser, wrap(async (req, res) => {
 staff.routes(app, { needUser, wrap });
 app.get('/set-password', (req, res) => res.set('Referrer-Policy', 'no-referrer').sendFile(path.join(__dirname, 'public', 'set-password.html')));
 
+// ---- client auditors: someone from a client (GRS first) doing audits of their own sites with our audit tool ----
+// They come in from their own portal, never with a Tresor login: the portal signs a pass with TRESOR_KEY (who it
+// is, which client, one minute, one use) and the browser posts it here. That opens the audit tool only, and only
+// for that client's sites. Everything else in Tresor stays behind a staff login.
+const guestSign = v => v + '.' + crypto.createHmac('sha256', SECRET).update('guest.' + v).digest('base64url');
+const cookieOf = (req, name) => { const m = (req.headers.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith(name + '=')); try { return m ? decodeURIComponent(m.slice(name.length + 1)) : ''; } catch (e) { return ''; } };
+function guest(req) {
+  const raw = cookieOf(req, 'tresor_guest'), i = raw.lastIndexOf('.');
+  if (i < 0 || !safeEq(guestSign(raw.slice(0, i)), raw)) return null;
+  let g; try { g = JSON.parse(Buffer.from(raw.slice(0, i), 'base64url').toString()); } catch (e) { return null; }
+  const c = clients.find(x => x.id === g.client);
+  return c && g.exp > Date.now() ? { name: g.name, email: g.email, guest: true, scope: c } : null;
+}
+// Whoever is using the audit tool: one of us (everything), or a client auditor (their own client's sites only).
+const auditor = req => { const u = user(req); return u ? { ...u, scope: null } : guest(req); };
+const needAuditor = (req, res, next) => (auditor(req) ? next() : res.status(401).json({ error: 'Log in first.' }));
+const usedPasses = new Map();
+app.post('/api/portal/enter', express.urlencoded({ extended: false, limit: '4kb' }), (req, res) => {
+  const sorry = () => res.status(401).type('html').send('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>That did not work</title><body style="font-family:system-ui,sans-serif;background:#f4f1ea;color:#18201b;display:grid;place-items:center;min-height:100vh;margin:0"><div style="background:#fff;border:1px solid #e2ddd2;border-radius:16px;padding:2rem;max-width:420px"><h1 style="font-size:1.2rem;margin:0 0 .5rem">That did not work</h1><p style="margin:0;color:#4b5550">This way in lasts a minute and works once. Go back to your portal and open Audits again.</p></div>');
+  const pass = String((req.body || {}).pass || ''), [body, mac] = pass.split('.');
+  if (!KEY || !body || !mac || !safeEq(String(mac), crypto.createHmac('sha256', KEY).update('portal-pass.' + body).digest('base64url'))) return sorry();
+  let p; try { p = JSON.parse(Buffer.from(body, 'base64url').toString()); } catch (e) { return sorry(); }
+  for (const [k, exp] of usedPasses) if (exp < Date.now()) usedPasses.delete(k);
+  const c = p && clients.find(x => x.id === p.client);
+  if (!c || typeof p.name !== 'string' || typeof p.email !== 'string' || typeof p.id !== 'string' || !(p.exp > Date.now()) || p.exp > Date.now() + 5 * 60 * 1000
+    || String(p.aud || '').toLowerCase() !== String(req.get('host') || '').toLowerCase() || usedPasses.has(p.id)) return sorry();
+  usedPasses.set(p.id, p.exp);
+  const v = Buffer.from(JSON.stringify({ client: c.id, name: p.name.trim().slice(0, 100), email: p.email.trim().toLowerCase().slice(0, 160), exp: Date.now() + 12 * 60 * 60 * 1000 })).toString('base64url');
+  console.log('Client auditor in:', p.name, `<${p.email}>`, 'for', c.name);
+  res.setHeader('Set-Cookie', `tresor_guest=${encodeURIComponent(guestSign(v))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${12 * 60 * 60}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+  res.redirect(303, '/audit');
+});
+app.get('/api/audit/me', (req, res) => { const a = auditor(req); res.json({ user: a ? { name: a.name, email: a.email, guest: !!a.guest, client: a.scope ? { name: a.scope.name, url: a.scope.url } : null } : null }); });
+app.post('/api/audit/leave', (req, res) => { res.setHeader('Set-Cookie', 'tresor_guest=; Path=/; Max-Age=0'); res.json({ ok: true }); });
+
 // ---- policy packs: signing links for clients who are not on a portal ----
 require('./lib/packs')(app, { db, user, needUser, wrap });
 
 // ---- site audits: done on site section by section, reviewed and published here ----
 const audits = require('./lib/audits');
-audits(app, { db, user, needUser, wrap });
+audits(app, { db, auditor, needAuditor, needUser, wrap });
+
+// ---- published audits, for each client's own portal to show (keyed, read only) ----
+const auditFeed = require('./lib/audit-feed')(app, { db, needKey, wrap, clients });
 
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: 0 }));
 app.get('/healthz', (req, res) => res.json({ ok: true }));

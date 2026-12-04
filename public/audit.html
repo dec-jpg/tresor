@@ -132,7 +132,10 @@ async function api(url, body, method) {
 function toast(msg) { const t = $('#toast'); t.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => t.innerHTML = '', 4500); }
 
 // ---------- login ----------
+const reviewer = () => (me && me.guest ? 'Safety Simplified' : 'Frank');
 function login(err) {
+  let back = ''; try { back = localStorage.getItem('tresor-portal') || ''; } catch (e) {}
+  if (back && !err) { $('#root').innerHTML = `<div class="login-wrap"><div class="login-card">${wordmark}<p class="muted small" style="margin:.3rem 0 1rem">Site audits</p><p>Your session has ended. Open Audits from your portal again to carry on: nothing you saved is lost.</p><a class="btn block" style="margin-top:1.2rem" href="${esc(back)}">Back to your portal</a><p class="small muted" style="margin-top:1rem"><button id="staff" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">Safety Simplified staff log in</button></p></div></div>`; $('#staff').onclick = () => { try { localStorage.removeItem('tresor-portal'); } catch (e) {} login(); }; return; }
   $('#root').innerHTML = `<div class="login-wrap"><form class="login-card" id="lf">${wordmark}<p class="muted small" style="margin:.3rem 0 1rem">Site audits</p>
     ${err ? `<div class="err">${esc(err)}</div>` : ''}
     <label class="l" for="em">Email</label><input type="email" id="em" autocomplete="username" required>
@@ -145,13 +148,13 @@ function login(err) {
 let homeTab = 'sites';
 async function home() {
   S = null;
-  $('#root').innerHTML = `<header class="top">${wordmark}<div class="row" style="gap:1rem"><a href="/">Clients</a><a href="#/questions">Questions</a><button class="link" id="lo">Sign out</button></div></header><main class="wrap"><div class="row between" style="margin-bottom:.8rem"><h1>Site audits</h1></div>
+  $('#root').innerHTML = `<header class="top">${wordmark}<div class="row" style="gap:1rem">${me.guest ? `<a href="${esc(me.client.url)}">Back to ${esc(me.client.name)} portal</a>` : '<a href="/">Clients</a><a href="#/questions">Questions</a><button class="link" id="lo">Sign out</button>'}</div></header><main class="wrap"><div class="row between" style="margin-bottom:.8rem"><h1>Site audits</h1></div>
     <div class="tabs"><button data-tab="sites" class="${homeTab === 'sites' ? 'on' : ''}">Sites</button><button data-tab="audits" class="${homeTab === 'audits' ? 'on' : ''}">Audits</button></div><div id="content"><p class="muted">Loading…</p></div></main>`;
-  $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
+  if ($('#lo')) $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { homeTab = b.dataset.tab; home(); });
   try { homeTab === 'sites' ? await sitesView() : await auditsView(); } catch (e) { $('#content').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
-const statusPill = a => a.status === 'draft' ? '<span class="pill r-low">In progress</span>' : a.status === 'submitted' ? '<span class="pill r-acc">With Frank</span>' : '<span class="pill r-compliant">Published</span>';
+const statusPill = a => a.status === 'draft' ? '<span class="pill r-low">In progress</span>' : a.status === 'submitted' ? `<span class="pill r-acc">With ${reviewer()}</span>` : '<span class="pill r-compliant">Published</span>';
 async function sitesView() {
   const { sites } = await api('/api/audit/sites');
   $('#content').innerHTML = `${sites.length ? `<div class="card">${sites.map(s => {
@@ -163,12 +166,12 @@ async function sitesView() {
       <div class="row">${l && l.status === 'draft' ? `<a class="btn" href="#/a/${l.id}">Continue visit ${l.visit_no}</a>` : `<button class="btn" data-start="${s.id}">Start ${l ? 'visit ' + (l.visit_no + 1) : 'first visit'}</button>`}
         ${l && l.status !== 'draft' ? `<a class="btn ghost" href="#/a/${l.id}">Open last audit</a>` : ''}</div></div>`; }).join('')}</div>` : '<p class="muted">No sites yet. Add the first one below.</p>'}
     <details class="card" style="margin-top:1rem" ${sites.length ? '' : 'open'}><summary class="pad" style="font-weight:700;cursor:pointer">Add a site</summary><form class="pad" id="sf" style="padding-top:0">
-      <label class="l" for="s-client">Client</label><input type="text" id="s-client" required>
+      ${me.guest ? '' : '<label class="l" for="s-client">Client</label><input type="text" id="s-client" required>'}
       <label class="l" for="s-site">Site name</label><input type="text" id="s-site" required>
       <label class="l" for="s-address">Address</label><input type="text" id="s-address">
       <label class="l" for="s-manager">Site manager</label><input type="text" id="s-manager">
       <button class="btn" style="margin-top:1rem">Add site</button></form></details>`;
-  $('#sf').onsubmit = async e => { e.preventDefault(); try { await api('/api/audit/sites', { client: $('#s-client').value, site: $('#s-site').value, address: $('#s-address').value, manager: $('#s-manager').value }); toast('Site added.'); home(); } catch (x) { toast(x.message); } };
+  $('#sf').onsubmit = async e => { e.preventDefault(); try { await api('/api/audit/sites', { client: me.guest ? '' : $('#s-client').value, site: $('#s-site').value, address: $('#s-address').value, manager: $('#s-manager').value }); toast('Site added.'); home(); } catch (x) { toast(x.message); } };
   document.querySelectorAll('[data-start]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     const loc = await new Promise(res => { if (!navigator.geolocation) return res(null); const t = setTimeout(() => res(null), 3000); navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, () => { clearTimeout(t); res(null); }, { timeout: 2800 }); });
@@ -326,14 +329,15 @@ function paintSummary() {
         <span class="pill r-${d.rating || 'none'}">${d.rating ? RLABEL[d.rating] : 'To do'}</span></button>`; }).join('')}</div>
     <div class="card pad" style="margin-top:1rem"><label class="l" for="mgr" style="margin-top:0">Site manager seen on this visit</label><input type="text" id="mgr" value="${esc(a.data.manager || '')}" ${ro ? 'disabled' : ''}></div>
     <div class="stack" style="margin-top:1rem">
-      ${st === 'draft' ? `<button class="btn block" id="submit" ${total ? 'disabled' : ''}>${total ? `${total} section${total > 1 ? 's' : ''} still to finish` : 'Send to Frank'}</button><button class="btn danger sm" id="del" style="justify-self:start">Delete this visit</button>` : ''}
-      ${st === 'submitted' ? `<button class="btn block" id="publish" ${total ? 'disabled' : ''}>Publish</button><div class="row"><button class="btn ghost" id="pdf">Download draft report</button><button class="btn ghost" id="return">Send back to the auditor</button></div><p class="small muted">Anything can still be changed before publishing: open a section to edit it.</p>` : ''}
+      ${st === 'draft' ? `<button class="btn block" id="submit" ${total ? 'disabled' : ''}>${total ? `${total} section${total > 1 ? 's' : ''} still to finish` : 'Send to ' + reviewer()}</button><button class="btn danger sm" id="del" style="justify-self:start">Delete this visit</button>` : ''}
+      ${st === 'submitted' && !me.guest ? `<button class="btn block" id="publish" ${total ? 'disabled' : ''}>Publish</button><div class="row"><button class="btn ghost" id="pdf">Download draft report</button><button class="btn ghost" id="return">Send back to the auditor</button></div><p class="small muted">Anything can still be changed before publishing: open a section to edit it.</p>` : ''}
+      ${st === 'submitted' && me.guest ? `<button class="btn block ghost" id="pdf">Download draft report</button><p class="small muted">Sent to Safety Simplified, who review and publish it. It shows on your portal's Audits page once published.</p>` : ''}
       ${st === 'published' ? `<button class="btn block" id="pdf">Download report (PDF)</button><p class="small muted">Published ${fmtDate(a.published_at)} by ${esc(a.published_by || '')}.</p>` : ''}
     </div>`);
   bindGo();
   $('#mgr').oninput = e => { a.data.manager = e.target.value; queueSave(); };
   const act = (sel, fn) => $(sel) && ($(sel).onclick = async () => { const b = $(sel); b.disabled = true; try { await save(); await fn(); } catch (e) { toast(e.message); b.disabled = false; } });
-  act('#submit', async () => { await api(`/api/audits/${a.id}/submit`, {}); await refresh(); S.at = 'summary'; paint(); toast('Sent to Frank for review.'); });
+  act('#submit', async () => { await api(`/api/audits/${a.id}/submit`, {}); await refresh(); S.at = 'summary'; paint(); toast(`Sent to ${reviewer()} for review.`); });
   act('#publish', async () => { await api(`/api/audits/${a.id}/publish`, {}); await refresh(); S.at = 'summary'; paint(); toast('Published.'); });
   act('#return', async () => { await api(`/api/audits/${a.id}/return`, {}); await refresh(); S.at = 'summary'; paint(); toast('Sent back.'); });
   act('#pdf', async () => { toast('Building the report…'); await report(); $('#pdf').disabled = false; });
@@ -438,7 +442,9 @@ async function questions() {
 }
 
 async function route() {
-  if (!me) { try { me = (await api('/api/me')).user; } catch (e) {} if (!me) return login(); }
+  if (!me) { try { me = (await api('/api/audit/me')).user; } catch (e) {} if (!me) return login(); }
+  try { me.guest ? localStorage.setItem('tresor-portal', me.client.url) : localStorage.removeItem('tresor-portal'); } catch (e) {}
+  if (me.guest && location.hash.replace(/^#\/?/, '') === 'questions') location.hash = '#/';
   if (S && dirty) await save();
   const h = location.hash.replace(/^#\/?/, ''); const m = /^a\/(\d+)$/.exec(h);
   if (m) return openAudit(Number(m[1]));

@@ -17,3 +17,12 @@ For clients who are not on a portal. From the Policy packs page, Safety Simplifi
 The wording lives in the `pack` library (seeded from `lib/pack-seed.json`): the 18-policy Business Policy Pack as issued to ECR Construction, with the tax evasion procedures from the DDG pack and three mental health actions from the PandaDoc pack added. It opens with the Health and Safety Policy Statement of Intent from the portal policy library. `{{company}}`, `{{about}}`, `{{signer}}` and `{{role}}` are filled in for each client. Each signed PDF carries the library version it was signed against.
 
 Optional variables: `GOOGLE_RECEIVER_URL` and `GOOGLE_RECEIVER_SECRET` connect the Apps Script in `google/Code.gs`, which emails the client from Hannah's account and files each signed pack in Google Drive. Without them, Tresor gives the link and the email text to send by hand, and signed packs are still stored here. `PUBLIC_URL` sets the address used in signing links.
+
+## Audits with a client
+
+A client can carry out audits of their own sites with the same audit tool, and see the published results in their own portal. GRS is the first.
+
+- **Doing audits.** Their portal signs a pass with `TRESOR_KEY` (who it is, which client, one minute, one use) and the browser posts it to `/api/portal/enter`. That opens `/audit` as a client auditor: their own client's sites and audits only, no questions editor, no publishing, and nothing else in Tresor. They never have a Tresor login. They finish a visit and send it to Safety Simplified, who review and publish as usual.
+- **Seeing results.** Portals read `/api/portal/audits?client=<id>` (keyed, read only): published audits only, with scores, open actions, reports and photos.
+
+An audit site belongs to a client when the client typed on the site matches the client's name in `clients.json` (with or without Ltd), its id, or a name listed under `"audits"` for that client.
