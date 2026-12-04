@@ -42,6 +42,20 @@ app.get('/api/overview', async (req, res) => {
   res.json({ clients: cache.data, at: new Date(cache.at).toISOString() });
 });
 
+// ---- into a portal: for clients marked "sso" in clients.json, "Open portal" goes through here. ----
+// Tresor signs a pass with TRESOR_KEY (who it is, which portal it is for, good for one minute and one use) and
+// the browser posts it to the portal, which logs that person in under their own name. No second password.
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+app.get('/go/:id', (req, res) => {
+  const me = user(req), c = clients.find(x => x.id === req.params.id);
+  if (!me) return res.redirect('/');
+  if (!c || !c.sso || !KEY) return res.redirect(c ? c.url + '/admin' : '/');
+  const body = Buffer.from(JSON.stringify({ email: me.email, name: me.name, aud: new URL(c.url).host, exp: Date.now() + 60 * 1000, id: crypto.randomBytes(12).toString('hex') })).toString('base64url');
+  const pass = body + '.' + crypto.createHmac('sha256', KEY).update('tresor-pass.' + body).digest('base64url');
+  res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Opening ${esc(c.name)}</title></head>
+<body style="font-family:system-ui,sans-serif;background:#f4f1ea;color:#4b5550;display:grid;place-items:center;min-height:100vh;margin:0"><form id="f" method="post" action="${esc(c.url)}/api/tresor/enter"><input type="hidden" name="pass" value="${esc(pass)}"><p>Opening ${esc(c.name)}…</p><noscript><button>Continue</button></noscript></form><script>document.getElementById('f').submit()</script></body></html>`);
+});
+
 // ---- libraries: what Safety Simplified keeps once for every client ----
 const needUser = (req, res, next) => (user(req) ? next() : res.status(401).json({ error: 'Log in first.' }));
 const needKey = (req, res, next) => { const g = req.get('x-tresor-key') || ''; if (!KEY || g.length !== KEY.length || !safeEq(g, KEY)) return res.status(401).json({ error: 'Not authorised.' }); next(); };

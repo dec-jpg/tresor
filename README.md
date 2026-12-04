@@ -10,6 +10,10 @@ Each person has their own login and chooses their own password, the same way the
 
 There is no shared password. `TRESOR_USERS` (`email:Name;email:Name`) only names the first people: the first time this runs, each of them gets a one-use link, printed once in the Railway start-up log. Everyone after that is added from the Staff page. `TRESOR_PASSWORD` is no longer used.
 
+## Into a portal without a second login
+
+For a client marked `"sso": true` in `clients.json`, "Open portal" takes whoever is logged in to Tresor straight into that portal under their own name with Safety Simplified access. Tresor signs a pass with `TRESOR_KEY` (one minute, one use, for that portal only) and the portal checks it at `/api/tresor/enter`. Only mark a client once its portal has that route. Removing someone on the Staff page stops them opening any portal this way.
+
 ## Policy packs
 
 For clients who are not on a portal. From the Policy packs page, Safety Simplified enters the company and the person signing and sends them their own link (`/sign/<token>`). The client reads the policies, signs once, and the signed PDF is stored here against the pack.

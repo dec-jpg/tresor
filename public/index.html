@@ -137,7 +137,7 @@ async function shell(fresh) {
     <div class="stat"><div class="k">Sign-offs, 30 days</div><div class="n">${sum('signoffs_30d')}</div></div></div>`;
   const cards = d.clients.map(c => {
     if (!c.ok) return `<div class="client down"><div class="head"><div><h2>${esc(c.name)}</h2><div class="portal">${esc(c.url.replace('https://', ''))}</div></div><span class="pill bad">Not reachable</span></div>
-      <div class="body"><p>${esc(c.error)}</p></div><div class="foot"><span></span><a class="btn ghost" href="${esc(c.url)}/admin" target="_blank" rel="noopener">Open portal</a></div></div>`;
+      <div class="body"><p>${esc(c.error)}</p></div><div class="foot"><span></span><a class="btn ghost" href="${c.sso ? '/go/' + esc(c.id) : esc(c.url) + '/admin'}" target="_blank" rel="noopener">Open portal</a></div></div>`;
     const n = c.counts, gaps = n.expired + n.missing;
     const status = gaps ? `<span class="pill bad">${gaps} to sort</span>` : n.expiring ? `<span class="pill warn">${n.expiring} expiring</span>` : '<span class="pill ok">All in date</span>';
     const talks = c.talks.length ? c.talks.slice(0, 4).map(t => `<div class="talk"><span class="t">${esc(t.title)}</span><span class="s">${t.signed}/${t.expected}</span></div>`).join('') : '<p class="muted">No talks open for signing.</p>';
@@ -149,7 +149,7 @@ async function shell(fresh) {
         <p class="mono" style="color:var(--ink-2);margin:.6rem 0 .3rem">Talks open · ${c.talks.length}</p>` : `<p class="mono" style="color:var(--ink-2);margin-bottom:.3rem">Talks open · ${c.talks.length}</p>`}${talks}
         ${n.unmatched ? `<p class="small" style="margin-top:.6rem;color:var(--warn)">${n.unmatched} signature${n.unmatched === 1 ? '' : 's'} to match</p>` : ''}
         ${c.policies ? `<p class="small" style="margin-top:.6rem;color:${c.policies.needs_signature ? 'var(--warn)' : 'var(--ok)'}">Policies v${c.policies.version}: ${c.policies.needs_signature ? (c.policies.signed_version ? `v${c.policies.signed_version} signed, v${c.policies.version} needs the director` : 'not yet signed') : `signed by ${esc(c.policies.signed_by)}`}</p>` : ''}</div>
-      <div class="foot"><span>Last sign-off ${ago(n.last_signoff)}</span><a class="btn ghost" href="${esc(c.url)}/admin" target="_blank" rel="noopener">Open portal</a></div></div>`;
+      <div class="foot"><span>Last sign-off ${ago(n.last_signoff)}</span><a class="btn ghost" href="${c.sso ? '/go/' + esc(c.id) : esc(c.url) + '/admin'}" target="_blank" rel="noopener">Open portal</a></div></div>`;
   }).join('');
   const tickets = up.flatMap(c => c.tickets.map(t => ({ ...t, client: c.short || c.company }))).sort((a, b) => a.expires_on.localeCompare(b.expires_on));
   const today = new Date().toISOString().slice(0, 10);
