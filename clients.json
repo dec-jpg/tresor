@@ -22,7 +22,8 @@
   {
     "id": "kandal",
     "name": "Kandal Joinery Ltd",
-    "url": "https://web-production-3e164.up.railway.app"
+    "url": "https://kandal.tresorhq.com",
+    "sso": true
   },
   {
     "id": "pipework",
