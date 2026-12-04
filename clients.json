@@ -2,7 +2,8 @@
   {
     "id": "grs",
     "name": "GRS Contractors Ltd",
-    "url": "https://web-production-bf9121.up.railway.app"
+    "url": "https://web-production-bf9121.up.railway.app",
+    "portalSites": true
   },
   {
     "id": "solix",

@@ -123,7 +123,16 @@ require('./lib/packs')(app, { db, user, needUser, wrap });
 
 // ---- site audits: done on site section by section, reviewed and published here ----
 const audits = require('./lib/audits');
-audits(app, { db, auditor, needAuditor, needUser, wrap });
+// A client portal's own list of sites (reference and name), for the audit tool to bring in. Null if it cannot be read.
+async function portalSites(c) {
+  const get = async path => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000); try { return await fetch(c.url + path, { headers: { 'x-tresor-key': KEY }, signal: ctl.signal }); } finally { clearTimeout(t); } };
+  let r = await get('/api/tresor/sites');
+  if (r.status === 404) r = await get('/api/tresor/summary'); // a portal without the full list yet: the summary carries its busiest sites
+  if (!r.ok) return null;
+  const list = (await r.json()).sites;
+  return Array.isArray(list) ? list : null;
+}
+audits(app, { db, auditor, needAuditor, needUser, wrap, clients, portalSites });
 
 // ---- published audits, for each client's own portal to show (keyed, read only) ----
 const auditFeed = require('./lib/audit-feed')(app, { db, needKey, wrap, clients });

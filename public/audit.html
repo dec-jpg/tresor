@@ -159,7 +159,7 @@ async function sitesView() {
   const { sites } = await api('/api/audit/sites');
   $('#content').innerHTML = `${sites.length ? `<div class="card">${sites.map(s => {
     const l = s.latest, h = (s.history || []).filter(x => x.score != null);
-    return `<div class="site"><div class="row between" style="align-items:flex-start"><div style="min-width:0"><h2>${esc(s.site)}</h2><div class="muted small">${esc(s.client)}${s.address ? ' · ' + esc(s.address) : ''}</div></div>
+    return `<div class="site"><div class="row between" style="align-items:flex-start"><div style="min-width:0"><h2>${esc(s.site)}</h2><div class="muted small">${s.portal_ref ? esc(s.portal_ref) + ' · ' : ''}${esc(s.client)}${s.address ? ' · ' + esc(s.address) : ''}</div></div>
       ${h.length ? `<div class="hist" title="Scores from earlier visits">${h.map(x => `<i style="height:${Math.max(3, x.score / 100 * 26)}px"></i>`).join('')}</div>` : ''}</div>
       <div class="row small">${l ? `<span>Visit ${l.visit_no}</span>${statusPill(l)}${l.score != null ? `<b>${Number(l.score)}%</b>` : ''}<span class="muted">${fmtDate(l.submitted_at || l.started_at)}</span>` : '<span class="muted">No visits yet</span>'}
         ${s.open_actions ? `<span class="pill r-medium">${s.open_actions} open action${s.open_actions > 1 ? 's' : ''}</span>` : ''}</div>
