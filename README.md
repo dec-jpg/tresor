@@ -25,4 +25,6 @@ A client can carry out audits of their own sites with the same audit tool, and s
 - **Doing audits.** Their portal signs a pass with `TRESOR_KEY` (who it is, which client, one minute, one use) and the browser posts it to `/api/portal/enter`. That opens `/audit` as a client auditor: their own client's sites and audits only, no questions editor, no publishing, and nothing else in Tresor. They never have a Tresor login. They finish a visit and send it to Safety Simplified, who review and publish as usual.
 - **Seeing results.** Portals read `/api/portal/audits?client=<id>` (keyed, read only): published audits only, with scores, open actions, reports and photos.
 
+- **Their sites.** For a client marked `"portalSites": true` in `clients.json`, the audit tool brings in the sites from their own portal (`/api/tresor/sites`, reference and name) each time the site list is opened, at most every five minutes. New sites are added, a renamed site follows its new name, and a site typed in earlier with the same name is tied to its reference instead of being doubled. Nothing is removed.
+
 An audit site belongs to a client when the client typed on the site matches the client's name in `clients.json` (with or without Ltd), its id, or a name listed under `"audits"` for that client.
