@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const db = require('./lib/db');
+const master = require('./lib/master');
 
 const clients = JSON.parse(fs.readFileSync(process.env.CLIENTS_FILE || path.join(__dirname, 'clients.json'), 'utf8'));
 const KEY = process.env.TRESOR_KEY || '';
@@ -55,20 +56,23 @@ const wrap = fn => (req, res) => fn(req, res).catch(e => res.status(e.status || 
 app.get('/api/library/:name', needKey, wrap(async (req, res) => {
   const v = (await db.q('SELECT version, body, note, resign, published_at FROM library_versions WHERE name = $1 ORDER BY version DESC LIMIT 1', [req.params.name])).rows[0];
   if (!v) return res.status(404).json({ error: 'No published version.' });
-  res.json(v);
+  res.json(req.params.name === 'policies' ? { ...v, body: master.forPortals(v.body) } : v);
 }));
 // The editor works on the draft; publishing snapshots it as the next version.
 app.get('/api/libraries/:name', needUser, wrap(async (req, res) => {
   const draft = (await db.q('SELECT body, updated_by, updated_at FROM library_drafts WHERE name = $1', [req.params.name])).rows[0] || null;
-  const versions = (await db.q('SELECT version, note, resign, published_by, published_at FROM library_versions WHERE name = $1 ORDER BY version DESC', [req.params.name])).rows;
+  const versions = (await db.q("SELECT version, note, resign, published_by, published_at, (body->>'master' = 'true') AS master FROM library_versions WHERE name = $1 ORDER BY version DESC", [req.params.name])).rows;
   res.json({ draft, versions, enabled: db.enabled });
 }));
-app.put('/api/libraries/:name', needUser, wrap(async (req, res) => {
+// The editor saves with POST (PUT is kept for anything already using it).
+const saveDraft = wrap(async (req, res) => {
   const body = (req.body || {}).body;
   if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Nothing to save.' });
   await db.q('INSERT INTO library_drafts (name, body, updated_by, updated_at) VALUES ($1,$2,$3,NOW()) ON CONFLICT (name) DO UPDATE SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = NOW()', [req.params.name, JSON.stringify(body), user(req).name]);
   res.json({ ok: true });
-}));
+});
+app.put('/api/libraries/:name', needUser, saveDraft);
+app.post('/api/libraries/:name', needUser, saveDraft);
 app.post('/api/libraries/:name/publish', needUser, wrap(async (req, res) => {
   const draft = (await db.q('SELECT body FROM library_drafts WHERE name = $1', [req.params.name])).rows[0];
   if (!draft) return res.status(400).json({ error: 'Save a draft first.' });
