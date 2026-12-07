@@ -10,11 +10,19 @@ Each person has their own login and chooses their own password, the same way the
 
 There is no shared password. `TRESOR_USERS` (`email:Name;email:Name`) only names the first people: the first time this runs, each of them gets a one-use link, printed once in the Railway start-up log. Everyone after that is added from the Staff page. `TRESOR_PASSWORD` is no longer used.
 
+## The policy master
+
+One set of policy wording for every client, kept on the Policies page (the `policies` library): edit the draft, then publish. Portals pull the published version (`/api/library/policies`) and signing links are drawn from the same version, so a change is made once.
+
+The master is the Business Policy Pack as issued to ECR Construction (health and safety statement of intent plus 18 policies, with the tax evasion procedures from the DDG pack and three mental health actions from the PandaDoc pack), plus the Privacy Policy from the old portal library. It is drafted automatically the first time this version starts (`lib/master.js`), and the draft it replaces is kept as `policies-before-master`. Nothing reaches a client until it is published: until then portals stay on the last published version and signing links stay on the old `pack` library.
+
+Portals fill in `{{company}}` and `{{about}}` only, so where the wording names the person signing, a portal is sent "The Director".
+
 ## Policy packs
 
 For clients who are not on a portal. From the Policy packs page, Safety Simplified enters the company and the person signing and sends them their own link (`/sign/<token>`). The client reads the policies, signs once, and the signed PDF is stored here against the pack.
 
-The wording lives in the `pack` library (seeded from `lib/pack-seed.json`): the 18-policy Business Policy Pack as issued to ECR Construction, with the tax evasion procedures from the DDG pack and three mental health actions from the PandaDoc pack added. It opens with the Health and Safety Policy Statement of Intent from the portal policy library. `{{company}}`, `{{about}}`, `{{signer}}` and `{{role}}` are filled in for each client. Each signed PDF carries the library version it was signed against.
+The wording is the one policy master (below). `{{company}}`, `{{about}}`, `{{signer}}` and `{{role}}` are filled in for each client. Each signed PDF carries the version it was signed against, and a link already sent keeps the wording it was sent with.
 
 Optional variables: `GOOGLE_RECEIVER_URL` and `GOOGLE_RECEIVER_SECRET` connect the Apps Script in `google/Code.gs`, which emails the client from Hannah's account and files each signed pack in Google Drive. Without them, Tresor gives the link and the email text to send by hand, and signed packs are still stored here. `PUBLIC_URL` sets the address used in signing links.
 

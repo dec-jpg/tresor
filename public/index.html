@@ -162,22 +162,26 @@ async function shell(fresh) {
 }
 
 // ---- policy library editor ----
-const blocksToText = blocks => (blocks || []).map(b => (b.t === 'h' ? `## ${b.text}` : b.t === 'ul' ? b.items.map(i => `- ${i}`).join('\n') : b.text)).join('\n\n');
+const blocksToText = blocks => (blocks || []).map(b => (b.t === 'h' ? `## ${b.text}` : b.t === 'ul' ? b.items.map(i => `- ${i}`).join('\n') : b.lead > 0 && b.lead < b.text.length ? `**${b.text.slice(0, b.lead)}** ${b.text.slice(b.lead).trim()}` : b.text)).join('\n\n');
 const textToBlocks = text => { const out = []; for (const raw of String(text || '').split(/\n/)) { const l = raw.trim(); if (!l) continue;
   if (/^##\s*/.test(l)) out.push({ t: 'h', text: l.replace(/^##\s*/, '') });
-  else if (/^[-•*]\s*/.test(l)) { const last = out[out.length - 1]; const item = l.replace(/^[-•*]\s*/, ''); if (last && last.t === 'ul') last.items.push(item); else out.push({ t: 'ul', items: [item] }); }
-  else out.push({ t: 'p', text: l }); } return out; };
+  else if (/^[-•*]\s*/.test(l) && !/^\*\*/.test(l)) { const last = out[out.length - 1]; const item = l.replace(/^[-•*]\s*/, ''); if (last && last.t === 'ul') last.items.push(item); else out.push({ t: 'ul', items: [item] }); }
+  else { const m = /^\*\*(.+?)\*\*\s*(.+)$/.exec(l); out.push(m ? { t: 'p', text: `${m[1]} ${m[2]}`, lead: m[1].length } : { t: 'p', text: l }); } } return out; };
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 async function policies() {
-  frame('Policy library', 'One master for every client. {{company}} and {{about}} are filled in by each portal.', '<button class="btn ghost" id="save">Save draft</button> <button class="btn" id="pub">Publish</button>');
+  frame('Policy library', 'One master for every client: the portals and the signing links both use this wording.', '<button class="btn ghost" id="save">Save draft</button> <button class="btn" id="pub">Publish</button>');
   let d; try { d = await api('/api/libraries/policies'); } catch (e) { $('#content').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
   const list = (d.draft && d.draft.body.policies) || [];
   const latest = d.versions[0];
+  const isMaster = !!(d.draft && d.draft.body.master), live = !!(latest && latest.master);
+  const state = !isMaster ? '' : live
+    ? `<div class="note ok" style="margin-bottom:1rem">One master. The portals and new signing links both use version ${latest.version}. Publish again whenever the wording changes.</div>`
+    : `<div class="note warnn" style="margin-bottom:1rem"><b>This draft is the new single master: the full Business Policy Pack wording, ${list.length} policies.</b> Nothing has changed for any client yet. When you publish it, the portals take this wording and new signing links use it too. Until then the portals stay on version ${latest ? latest.version : 1} and signing links stay on the pack as it was.</div>`;
   $('#asof').textContent = `${latest ? `Published version ${latest.version} on ${fmtDate(latest.published_at)} by ${latest.published_by}.` : 'Nothing published yet.'} ${d.draft ? `Draft last saved ${fmtDate(d.draft.updated_at)} by ${d.draft.updated_by}.` : ''}`;
-  const card = (p, i) => `<div class="section pol" data-i="${i}"><h2><span><input class="pol-title" value="${esc(p.title)}" style="font-weight:700;font-size:1rem;width:min(520px,70vw);border:0;padding:.2rem 0;background:transparent"></span>
+  const card = (p, i) => `<div class="section pol" data-i="${i}" data-key="${esc(p.key || '')}"><h2><span><input class="pol-title" value="${esc(p.title)}" style="font-weight:700;font-size:1rem;width:min(520px,70vw);border:0;padding:.2rem 0;background:transparent"></span>
       <span style="display:flex;gap:.3rem"><button class="btn ghost" data-up title="Move up">↑</button><button class="btn ghost" data-down title="Move down">↓</button><button class="btn ghost" data-del>Remove</button></span></h2>
     <div style="padding:.8rem 1.1rem"><textarea rows="${Math.min(28, Math.max(6, blocksToText(p.blocks).split('\n').length + 1))}" style="font-family:var(--mono);font-size:12.5px;line-height:1.5">${esc(blocksToText(p.blocks))}</textarea></div></div>`;
-  $('#content').innerHTML = `<p class="muted small">Each policy is one box. Lines starting with <code>- </code> are bullet points, lines starting with <code>## </code> are sub-headings, blank lines separate paragraphs. Use <code>{{company}}</code> for the client's name and <code>{{about}}</code> for their trade line ("a groundworks contractor working on…").</p>
+  $('#content').innerHTML = `${state}<p class="muted small">Each policy is one box. Lines starting with <code>- </code> are bullet points, lines starting with <code>## </code> are sub-headings, blank lines separate paragraphs. Use <code>{{company}}</code> for the client's name and <code>{{about}}</code> for their trade line ("a groundworks contractor working on…"). <code>{{signer}}</code> and <code>{{role}}</code> are the person signing on a signing link, and read as "The Director" in a portal. A paragraph starting <code>**Like this.**</code> gets a bold lead-in on the signed pack.</p>
     <div id="pols">${list.map(card).join('')}</div><p><button class="btn ghost" id="add">Add a policy</button></p>
     ${d.versions.length ? `<div class="section"><h2>Versions</h2><table><thead><tr><th>Version</th><th>Published</th><th>By</th><th>Note</th><th>Re-sign</th></tr></thead><tbody>${d.versions.map(v => `<tr><td>${v.version}</td><td>${fmtDate(v.published_at)}</td><td>${esc(v.published_by)}</td><td>${esc(v.note || '')}</td><td>${v.resign ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   const wire = () => $('#pols').querySelectorAll('.pol').forEach(el => {
@@ -187,7 +191,7 @@ async function policies() {
   });
   wire();
   $('#add').onclick = () => { $('#pols').insertAdjacentHTML('beforeend', card({ title: 'New Policy', blocks: [] }, Date.now())); wire(); $('#pols').lastElementChild.scrollIntoView({ behavior: 'smooth' }); };
-  const collect = () => ({ policies: [...$('#pols').querySelectorAll('.pol')].map(el => { const title = el.querySelector('.pol-title').value.trim(); return { key: slug(title), title, blocks: textToBlocks(el.querySelector('textarea').value) }; }).filter(p => p.title) });
+  const collect = () => ({ policies: [...$('#pols').querySelectorAll('.pol')].map(el => { const title = el.querySelector('.pol-title').value.trim(); return { key: el.dataset.key || slug(title), title, blocks: textToBlocks(el.querySelector('textarea').value) }; }).filter(p => p.title), ...(isMaster ? { master: true } : {}) });
   $('#save').onclick = async () => { try { await api('/api/libraries/policies', { body: collect() }); policies(); } catch (e) { alert(e.message); } };
   $('#pub').onclick = async () => {
     const note = prompt('What changed in this version? (shown to you on the versions list)'); if (note === null) return;
@@ -201,7 +205,7 @@ async function packs(flash) {
   frame('Policy packs', 'For clients who are not on a portal. They get their own link, sign once, and the signed pack comes back here.');
   let d; try { d = await api('/api/packs'); } catch (e) { $('#content').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
   const waiting = d.packs.filter(p => p.status !== 'signed').length;
-  $('#asof').textContent = `Business Policy Pack, 18 policies, version ${d.version}. ${d.packs.length ? `${d.packs.length - waiting} signed, ${waiting} waiting.` : ''} ${d.google ? '' : 'Email and Google Drive are not connected yet: links are sent by hand and signed packs are kept here.'}`;
+  $('#asof').textContent = `Business Policy Pack, ${d.policies.length} policies, version ${d.version}${d.master ? ' of the policy master' : ''}. ${d.packs.length ? `${d.packs.length - waiting} signed, ${waiting} waiting.` : ''} ${d.google ? '' : 'Email and Google Drive are not connected yet: links are sent by hand and signed packs are kept here.'}`;
   const row = p => `<tr><td><b>${esc(p.company)}</b><div class="small muted">Ref ${esc(p.ref)} · ${p.policy_keys.length} policies</div></td>
     <td>${esc(p.signer)}<div class="small muted">${esc(p.email || 'no email')}</div></td>
     <td>${fmtDate(p.sent_at)}<div class="small muted">${esc(p.sent_by || '')}${p.emailed ? ' · emailed' : ' · link only'}</div></td>
