@@ -36,6 +36,7 @@ async function feed(c) {
     // Where we audit the client's sites, their open findings are our open audit actions, not the portal's own count.
     const open = await auditFeed.openActions(c);
     if (open != null && out.counts) out.counts.open_findings = open;
+    if (out.kind === 'audits') out.audits = await auditFeed.board(c); // a portal with audits only: the board shows audit figures
     return out;
   } catch (e) { return { ...c, ok: false, error: e.name === 'AbortError' ? 'Portal did not answer in time' : 'Could not reach the portal' }; }
   finally { clearTimeout(t); }
