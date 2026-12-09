@@ -34,5 +34,16 @@
     "id": "oakmere",
     "name": "Oakmere Homes (Northwest) Ltd",
     "url": "https://oakmere.tresorhq.com"
+  },
+  {
+    "id": "dxi",
+    "name": "DXI Regeneration Ltd",
+    "url": "https://dxi.tresorhq.com",
+    "audits": [
+      "DXI",
+      "DXI Regen",
+      "DXI Regeneration",
+      "DXI Ltd"
+    ]
   }
 ]
