@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Payment · Safety Simplified</title>
+<style>
+body { font-family: system-ui, -apple-system, sans-serif; background: #f4f1ea; color: #18201b; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 1rem; box-sizing: border-box; }
+.card { background: #fff; border: 1px solid #e2ddd2; border-radius: 16px; padding: 2rem; max-width: 440px; width: 100%; }
+h1 { font-size: 1.25rem; margin: 0 0 .5rem; } p { margin: .4rem 0; color: #4b5550; line-height: 1.5; } .ok { color: #1e7a4a; } .bad { color: #b3261e; }
+</style>
+</head>
+<body>
+<div class="card"><h1 id="h">Checking with your bank…</h1><p id="p">This can take a moment. You can leave this page; we will be told either way.</p></div>
+<script>
+const ref = location.pathname.split('/').pop();
+let tries = 0;
+async function look() {
+  tries++;
+  try {
+    const r = await fetch('/api/paid/' + encodeURIComponent(ref)); const j = await r.json();
+    if (!r.ok) { document.getElementById('h').textContent = 'We could not find that payment'; document.getElementById('p').textContent = 'Please get in touch with Safety Simplified.'; return; }
+    if (j.status === 'paid') { document.getElementById('h').innerHTML = '<span class="ok">Payment received. Thank you.</span>'; document.getElementById('p').textContent = j.amount + ' for ' + j.description + '.'; return; }
+    if (j.status === 'cancelled') { document.getElementById('h').textContent = 'This payment request was cancelled'; document.getElementById('p').textContent = 'There is nothing to pay. Please get in touch with Safety Simplified if that is unexpected.'; return; }
+  } catch (e) { /* try again */ }
+  if (tries < 10) setTimeout(look, 4000);
+  else { document.getElementById('h').textContent = 'Your bank is still confirming'; document.getElementById('p').textContent = 'Nothing more to do. If the payment went through, Safety Simplified will see it shortly.'; }
+}
+look();
+</script>
+</body>
+</html>

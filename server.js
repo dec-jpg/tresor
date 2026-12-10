@@ -18,7 +18,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 const json = express.json();
-app.use((req, res, next) => (req.path.startsWith('/api/sign/') || /^\/api\/audits\/\d+\/photos$/.test(req.path) ? next() : json(req, res, next))); // signed PDFs and audit photos are large and have their own limit
+app.use((req, res, next) => (req.path.startsWith('/api/sign/') || req.path.startsWith('/webhooks/') || /^\/api\/audits\/\d+\/photos$/.test(req.path) ? next() : json(req, res, next))); // signed PDFs and audit photos are large and have their own limit
 
 // ---- staff logins: each person has their own password, chosen from a one-use link (lib/staff.js) ----
 const staff = require('./lib/staff')({ db, secret: SECRET, envUsers: USERS });
@@ -138,6 +138,11 @@ audits(app, { db, auditor, needAuditor, needUser, wrap, clients, portalSites });
 // ---- published audits, for each client's own portal to show (keyed, read only) ----
 const auditFeed = require('./lib/audit-feed')(app, { db, needKey, wrap, clients });
 
+// ---- running Safety Simplified: Today, billing, SSIP, inspections, outbox and automations ----
+const biz = require('./lib/business')(app, { db, user, needUser, wrap, clients });
+const ssip = require('./lib/ssip')(app, { db, user, needUser, wrap, clients, biz });
+const inspections = require('./lib/inspections')(app, { db, user, needUser, wrap });
+
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: 0 }));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
-db.migrate().then(() => staff.migrate()).then(() => audits.migrate(db)).then(() => app.listen(process.env.PORT || 3000, () => console.log('Tresor listening on', process.env.PORT || 3000))).catch(e => { console.error('Startup failed:', e); process.exit(1); });
+db.migrate().then(() => staff.migrate()).then(() => audits.migrate(db)).then(() => biz.migrate()).then(() => ssip.migrate()).then(() => inspections.migrate()).then(() => { biz.start(); }).then(() => app.listen(process.env.PORT || 3000, () => console.log('Tresor listening on', process.env.PORT || 3000))).catch(e => { console.error('Startup failed:', e); process.exit(1); });

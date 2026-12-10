@@ -4,6 +4,7 @@
  * A small Apps Script web app, set up under Hannah's Google account. Tresor calls it for two jobs:
  *   "email" : email a client their signing link, from Hannah.
  *   "file"  : file a signed policy pack in Google Drive, in a folder named after the client.
+ *   "mail"  : send an email from Tresor's outbox (payment requests, reminders, SSIP renewals).
  * Only Tresor can use it (shared SECRET). It never returns anything from Drive.
  *
  * Setup: script.google.com > New project > paste this in > set CONFIG > Run "setup" once and accept the permissions >
@@ -28,6 +29,7 @@ function doPost(e) {
     else if (String(d.secret) !== CONFIG.SECRET) out = { ok: false, error: 'Not authorised.' };
     else if (d.action === 'email') out = sendEmail_(d);
     else if (d.action === 'file') out = filePack_(d);
+    else if (d.action === 'mail') out = sendMail_(d);
     else out = { ok: false, error: 'Unknown request.' };
   } catch (err) { out = { ok: false, error: 'Google receiver error: ' + err.message }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -45,6 +47,16 @@ function sendEmail_(d) {
   var plain = 'Hi ' + first + ',\n\nYour company policies for ' + d.company + ' are ready to sign.\n\nPlease read them and sign using this link. It takes a few minutes and works on a phone:\n\n' + d.link +
     '\n\nOnce you sign, a copy comes straight back to us, so there is nothing to send.\n\nThanks,\nHannah\nSafety Simplified Ltd';
   MailApp.sendEmail({ to: d.to, subject: d.company + ': policies ready to sign', body: plain, htmlBody: html, name: CONFIG.SENDER_NAME, replyTo: CONFIG.NOTIFY_EMAIL });
+  return { ok: true };
+}
+
+// Tresor's outbox: payment requests, reminders and SSIP renewals, written in Tresor and sent from this account.
+function sendMail_(d) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.to || '')) || !d.subject || !d.body) return { ok: false, error: 'Email details are missing.' };
+  var html = String(d.body).split(/\n{2,}/).map(function (p) {
+    return '<p>' + esc_(p).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, '<br>') + '</p>';
+  }).join('');
+  MailApp.sendEmail({ to: d.to, subject: String(d.subject).slice(0, 200), body: String(d.body), htmlBody: html, name: CONFIG.SENDER_NAME, replyTo: CONFIG.NOTIFY_EMAIL });
   return { ok: true };
 }
 
