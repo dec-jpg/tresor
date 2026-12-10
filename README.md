@@ -28,3 +28,23 @@ A client can carry out audits of their own sites with the same audit tool, and s
 - **Their sites.** For a client marked `"portalSites": true` in `clients.json`, the audit tool brings in the sites from their own portal (`/api/tresor/sites`, reference and name) each time the site list is opened, at most every five minutes. New sites are added, a renamed site follows its new name, and a site typed in earlier with the same name is tied to its reference instead of being doubled. Nothing is removed.
 
 An audit site belongs to a client when the client typed on the site matches the client's name in `clients.json` (with or without Ltd), its id, or a name listed under `"audits"` for that client.
+
+## Running Safety Simplified
+
+The Elevate portal's way of working, shaped for the consultancy: things are only recorded as paid once the bank confirms, emails are written into an outbox and sent from there, every automation has its own switch, and one page says what needs doing.
+
+- **Today** (`#/today`): SSIP running out within 60 days or stuck at a stage for 10+ days, planned inspections due within 7 days, audits sent in to review, unpaid payment requests, policy packs not signed after 3 days, and emails waiting.
+- **SSIP** (`#/ssip`): each client's accreditations (CHAS, SafeContractor, Constructionline and so on), membership number, expiry and renewal stage (current, collecting documents, submitted, assessor queries, lapsed). "Passed" puts it back to current with the new expiry date. Each change is logged.
+- **Inspections** (`#/inspections`): how often each site should be visited. The last visit is the latest audit sent or published in the audit tool, so the next due date keeps itself up to date.
+- **Money** (`#/money`): payment requests with a GoCardless pay-by-bank link. The request is marked paid by itself once GoCardless confirms the payment (webhook, a sweep every 5 minutes, and a check when the client lands back from their bank). It can also be marked paid by hand (for a bank transfer). Turnover figures are left blank for now.
+- **Outbox** (`#/outbox`): every email Tresor writes, and the switches: payment request emails, payment reminders (7 and 14 days), payment received, policy pack reminders (5 and 12 days), SSIP renewal reminders (60 and 30 days). **All start switched off.** A reminder is dropped if, by the time it would go, it no longer applies.
+
+Variables (on the tresor service):
+
+| Variable | What |
+| --- | --- |
+| `GC_ACCESS_TOKEN` | Safety Simplified's own GoCardless token. Without it, requests have no pay link but can still be marked paid. Access is limited in `lib/gocardless.js` to creating a one-off pay-by-bank request and reading it back. |
+| `GC_WEBHOOK_SECRET` | Secret of the webhook endpoint made in GoCardless. Endpoint URL: `https://app.tresorhq.com/webhooks/gocardless`. Optional; the 5-minute sweep covers it. |
+| `GC_ENV` | `sandbox` to try it against the GoCardless sandbox first. |
+| `GOOGLE_RECEIVER_URL`, `GOOGLE_RECEIVER_SECRET` | As for policy packs. The outbox uses the new `mail` action, so paste the updated `google/Code.gs` into the Apps Script and deploy a new version. Until then, emails wait in the outbox. |
+| `PUBLIC_URL` | `https://app.tresorhq.com`, used in links in emails. |

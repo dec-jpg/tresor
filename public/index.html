@@ -37,7 +37,7 @@ label { display: block; font-size: .85rem; font-weight: 600; margin: .9rem 0 .3r
 /* shell */
 .top { background: #0f1a2b; color: #fff; padding: 0 1.5rem; height: 60px; display: flex; align-items: center; justify-content: space-between; }
 .top .wordmark { font-size: 1.25rem; color: #fff; } .top .wordmark span { color: #8fb3e3; }
-.topnav { display: flex; gap: 1.2rem; margin-left: 2rem; flex: 1; } .topnav a { color: #b8c4d6; text-decoration: none; font-weight: 600; font-size: .9rem; padding: .3rem 0; border-bottom: 2px solid transparent; } .topnav a.on { color: #fff; border-bottom-color: #8fb3e3; }
+.topnav { display: flex; gap: 1.1rem; margin-left: 2rem; flex: 1; overflow-x: auto; white-space: nowrap; } .topnav a { color: #b8c4d6; text-decoration: none; font-weight: 600; font-size: .9rem; padding: .3rem 0; border-bottom: 2px solid transparent; } .topnav a.on { color: #fff; border-bottom-color: #8fb3e3; }
 .top .who { font-size: .85rem; color: #b8c4d6; display: flex; gap: 1rem; align-items: center; }
 .top .who button { background: none; border: 0; color: #fff; font: inherit; font-weight: 700; cursor: pointer; font-size: .85rem; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
@@ -93,6 +93,7 @@ label { display: block; font-size: .85rem; font-weight: 600; margin: .9rem 0 .3r
 </head>
 <body>
 <div id="root"></div>
+<script src="/business.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,11 +115,11 @@ function login(msg) {
 
 function frame(title, sub, extra) {
   const view = location.hash.replace(/^#\/?/, '') || '';
-  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a><a href="/audit">Audits</a><a href="#/staff" class="${view === 'staff' ? 'on' : ''}">Staff</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
+  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/today" class="${view === 'today' ? 'on' : ''}">Today</a><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/ssip" class="${view === 'ssip' ? 'on' : ''}">SSIP</a><a href="#/inspections" class="${view === 'inspections' ? 'on' : ''}">Inspections</a><a href="#/money" class="${view === 'money' ? 'on' : ''}">Money</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a><a href="/audit">Audits</a><a href="#/outbox" class="${view === 'outbox' ? 'on' : ''}">Outbox</a><a href="#/staff" class="${view === 'staff' ? 'on' : ''}">Staff</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
     <main class="wrap"><div class="bar"><div><h1>${esc(title)}</h1><p class="muted small" id="asof">${sub || ''}</p></div><div id="bar-extra">${extra || ''}</div></div><div id="content"></div></main>`;
   $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
 }
-function route() { if (!me) return login(); const view = location.hash.replace(/^#\/?/, ''); if (view === 'policies') return policies(); if (view === 'packs') return packs(); if (view === 'staff') return staff(); return shell(); }
+function route() { if (!me) return login(); const view = location.hash.replace(/^#\/?/, ''); if (view === 'policies') return policies(); if (view === 'packs') return packs(); if (view === 'staff') return staff(); if (view === 'today') return today(); if (view === 'money') return moneyPage(); if (view === 'ssip') return ssipPage(); if (view === 'inspections') return inspectionsPage(); if (view === 'outbox') return outboxPage(); return shell(); }
 window.addEventListener('hashchange', () => { if (me) route(); });
 
 async function shell(fresh) {
