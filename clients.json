@@ -45,5 +45,10 @@
       "DXI Regeneration",
       "DXI Ltd"
     ]
+  },
+  {
+    "id": "ortus",
+    "name": "Ortus Infrastructure Ltd",
+    "url": "https://ortus.tresorhq.com"
   }
 ]
