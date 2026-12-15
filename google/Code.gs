@@ -1,9 +1,12 @@
 /**
  * Tresor's Google side (Safety Simplified Ltd)
  *
- * A small Apps Script web app, set up under Hannah's Google account. Tresor calls it for two jobs:
+ * A small Apps Script web app, set up under Hannah's Google account. Tresor calls it for policy packs:
  *   "email" : email a client their signing link, from Hannah.
  *   "file"  : file a signed policy pack in Google Drive, in a folder named after the client.
+ * and two general ones, where Tresor supplies the wording (work equipment inspections, and whatever is added next):
+ *   "message" : email a client a link, from Hannah.
+ *   "store"   : file a signed PDF in the client's folder and tell Hannah.
  * Only Tresor can use it (shared SECRET). It never returns anything from Drive.
  *
  * Setup: script.google.com > New project > paste this in > set CONFIG > Run "setup" once and accept the permissions >
@@ -28,6 +31,8 @@ function doPost(e) {
     else if (String(d.secret) !== CONFIG.SECRET) out = { ok: false, error: 'Not authorised.' };
     else if (d.action === 'email') out = sendEmail_(d);
     else if (d.action === 'file') out = filePack_(d);
+    else if (d.action === 'message') out = message_(d);
+    else if (d.action === 'store') out = store_(d);
     else out = { ok: false, error: 'Unknown request.' };
   } catch (err) { out = { ok: false, error: 'Google receiver error: ' + err.message }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -58,6 +63,32 @@ function filePack_(d) {
   try {
     MailApp.sendEmail({ to: CONFIG.NOTIFY_EMAIL, subject: 'Signed: ' + d.company + ' policy pack',
       body: d.company + ' has signed their policy pack.\n\nSigned by: ' + (d.name || '') + (d.role ? ', ' + d.role : '') + '\nRef: ' + (d.ref || '') + '\nSigned PDF: ' + file.getUrl() + '\nFolder: ' + folder.getUrl() + '\n' });
+  } catch (err) {} // the file is saved either way
+  return { ok: true, url: file.getUrl(), folder: folder.getUrl() };
+}
+
+// The wording comes from Tresor: { to, name, subject, lines: [], button, link, after: [] }
+function message_(d) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.to || '')) || !d.link || !d.subject || !d.lines) return { ok: false, error: 'Email details are missing.' };
+  var first = String(d.name || '').split(' ')[0] || 'there', after = d.after || [];
+  var p = function (t) { return '<p>' + esc_(t) + '</p>'; };
+  var html = p('Hi ' + first + ',') + d.lines.map(p).join('') +
+    '<p><a href="' + esc_(d.link) + '" style="display:inline-block;background:#22734f;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">' + esc_(d.button || 'Open') + '</a></p>' +
+    after.map(p).join('') + '<p>Thanks,<br>Hannah<br>Safety Simplified Ltd</p>';
+  var plain = ['Hi ' + first + ','].concat(d.lines, [d.link], after, ['Thanks,\nHannah\nSafety Simplified Ltd']).join('\n\n');
+  MailApp.sendEmail({ to: d.to, subject: d.subject, body: plain, htmlBody: html, name: CONFIG.SENDER_NAME, replyTo: CONFIG.NOTIFY_EMAIL });
+  return { ok: true };
+}
+
+// { company, filename, pdf, subject, lines: [] }
+function store_(d) {
+  if (!d.pdf || !d.company || !d.filename) return { ok: false, error: 'Nothing to file.' };
+  var bytes = Utilities.base64Decode(d.pdf);
+  if (!(bytes[0] === 37 && bytes[1] === 80 && bytes[2] === 68 && bytes[3] === 70)) return { ok: false, error: 'Not a PDF.' };
+  var folder = clientFolder_(d.company);
+  var file = folder.createFile(Utilities.newBlob(bytes, 'application/pdf', clean_(d.filename).replace(/\.pdf$/i, '') + '.pdf'));
+  try {
+    if (d.subject) MailApp.sendEmail({ to: CONFIG.NOTIFY_EMAIL, subject: d.subject, body: (d.lines || []).concat(['PDF: ' + file.getUrl(), 'Folder: ' + folder.getUrl()]).join('\n') });
   } catch (err) {} // the file is saved either way
   return { ok: true, url: file.getUrl(), folder: folder.getUrl() };
 }

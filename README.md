@@ -18,6 +18,12 @@ The wording lives in the `pack` library (seeded from `lib/pack-seed.json`): the 
 
 Optional variables: `GOOGLE_RECEIVER_URL` and `GOOGLE_RECEIVER_SECRET` connect the Apps Script in `google/Code.gs`, which emails the client from Hannah's account and files each signed pack in Google Drive. Without them, Tresor gives the link and the email text to send by hand, and signed packs are still stored here. `PUBLIC_URL` sets the address used in signing links.
 
+## Work equipment inspections
+
+For clients who are not on a portal. From the Inspections page, Safety Simplified enters the company and the person inspecting and sends them their own link (`/inspect/<token>`). The client records one or more items, signs once, and the signed PDF is stored here with the record itself, so defective items show on the list. The equipment list and checks are in `public/pack/inspection-form.js`, used by both the page and the server.
+
+Emailing and filing in Drive use the `message` and `store` requests in `google/Code.gs`. An older copy of that script does not know them: Tresor then gives the link and message to send by hand until the script is updated.
+
 ## Audits with a client
 
 A client can carry out audits of their own sites with the same audit tool, and see the published results in their own portal. GRS is the first.

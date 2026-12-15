@@ -18,7 +18,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 const json = express.json();
-app.use((req, res, next) => (req.path.startsWith('/api/sign/') || /^\/api\/audits\/\d+\/photos$/.test(req.path) ? next() : json(req, res, next))); // signed PDFs and audit photos are large and have their own limit
+app.use((req, res, next) => (req.path.startsWith('/api/sign/') || req.path.startsWith('/api/inspect/') || /^\/api\/audits\/\d+\/photos$/.test(req.path) ? next() : json(req, res, next))); // signed PDFs and audit photos are large and have their own limit
 
 // ---- staff logins: each person has their own password, chosen from a one-use link (lib/staff.js) ----
 const staff = require('./lib/staff')({ db, secret: SECRET, envUsers: USERS });
@@ -121,6 +121,9 @@ app.post('/api/audit/leave', (req, res) => { res.setHeader('Set-Cookie', 'tresor
 
 // ---- policy packs: signing links for clients who are not on a portal ----
 require('./lib/packs')(app, { db, user, needUser, wrap });
+
+// ---- work equipment inspections: a form the client fills in and signs from their own link ----
+require('./lib/inspections')(app, { db, user, needUser, wrap });
 
 // ---- site audits: done on site section by section, reviewed and published here ----
 const audits = require('./lib/audits');

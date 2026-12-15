@@ -114,11 +114,11 @@ function login(msg) {
 
 function frame(title, sub, extra) {
   const view = location.hash.replace(/^#\/?/, '') || '';
-  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a><a href="/audit">Audits</a><a href="#/staff" class="${view === 'staff' ? 'on' : ''}">Staff</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
+  $('#root').innerHTML = `<header class="top">${wordmark}<nav class="topnav"><a href="#/" class="${view === '' ? 'on' : ''}">Clients</a><a href="#/policies" class="${view === 'policies' ? 'on' : ''}">Policies</a><a href="#/packs" class="${view === 'packs' ? 'on' : ''}">Policy packs</a><a href="#/inspections" class="${view === 'inspections' ? 'on' : ''}">Inspections</a><a href="/audit">Audits</a><a href="#/staff" class="${view === 'staff' ? 'on' : ''}">Staff</a></nav><div class="who"><span>${esc(me.name)}</span><button id="lo">Sign out</button></div></header>
     <main class="wrap"><div class="bar"><div><h1>${esc(title)}</h1><p class="muted small" id="asof">${sub || ''}</p></div><div id="bar-extra">${extra || ''}</div></div><div id="content"></div></main>`;
   $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
 }
-function route() { if (!me) return login(); const view = location.hash.replace(/^#\/?/, ''); if (view === 'policies') return policies(); if (view === 'packs') return packs(); if (view === 'staff') return staff(); return shell(); }
+function route() { if (!me) return login(); const view = location.hash.replace(/^#\/?/, ''); if (view === 'policies') return policies(); if (view === 'packs') return packs(); if (view === 'inspections') return inspections(); if (view === 'staff') return staff(); return shell(); }
 window.addEventListener('hashchange', () => { if (me) route(); });
 
 async function shell(fresh) {
@@ -244,6 +244,45 @@ async function packs(flash) {
   document.querySelectorAll('[data-copy]').forEach(b => { b.onclick = async () => { await copy(b.dataset.copy); b.textContent = 'Copied'; }; });
   document.querySelectorAll('[data-del]').forEach(b => { b.onclick = async () => { if (!confirm('Remove this pack? The client\'s link will stop working.')) return; try { await api(`/api/packs/${b.dataset.del}/delete`, {}); packs(); } catch (e) { alert(e.message); } }; });
   document.querySelectorAll('[data-refile]').forEach(b => { b.onclick = async () => { b.textContent = 'Filing...'; try { await api(`/api/packs/${b.dataset.refile}/refile`, {}); packs(); } catch (e) { alert(e.message); packs(); } }; });
+}
+
+// ---- work equipment inspections: send a client a link to fill in and sign, see what came back ----
+async function inspections(flash) {
+  frame('Equipment inspections', 'For clients who are not on a portal. They get their own link, record each tool, sign once, and the signed record comes back here.');
+  let d; try { d = await api('/api/inspections'); } catch (e) { $('#content').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
+  const waiting = d.inspections.filter(p => p.status !== 'signed').length;
+  if (d.inspections.length) $('#asof').textContent = `${d.inspections.length - waiting} signed, ${waiting} waiting.`;
+  const row = p => `<tr><td><b>${esc(p.company)}</b><div class="small muted">Ref ${esc(p.ref)}</div></td>
+    <td>${esc(p.contact)}<div class="small muted">${esc(p.email || 'no email')}</div></td>
+    <td>${fmtDate(p.sent_at)}<div class="small muted">${esc(p.sent_by || '')}${p.emailed ? ' · emailed' : ' · link only'}</div></td>
+    <td>${p.status === 'signed' ? `<span class="pill ok">Signed ${fmtDate(p.signed_at)}</span>${p.defective ? ` <span class="pill bad">${p.defective} defective</span>` : ''}<div class="small muted">${esc(p.signed_name)} · ${p.items} item${p.items === 1 ? '' : 's'}</div>` : `<span class="pill warn">Waiting, sent ${ago(p.sent_at)}</span>`}</td>
+    <td>${p.status === 'signed' ? `<a href="/api/inspections/${p.id}/pdf" target="_blank" rel="noopener">Signed PDF</a>${p.drive_url ? ` · <a href="${esc(p.drive_url)}" target="_blank" rel="noopener">In Drive</a>` : (d.google ? ` · <button class="linkbtn" data-refile="${p.id}">File in Drive</button>` : '')}`
+      : `<button class="linkbtn" data-copy="${esc(p.link)}">Copy link</button> · <button class="linkbtn" data-del="${p.id}">Remove</button>`}</td></tr>`;
+  $('#content').innerHTML = `${flash || ''}
+    <div class="section"><h2>Send an inspection</h2><div class="packform">
+      <div class="two"><div><label for="in-company" style="margin-top:0">Company name, as it should appear on the record</label><input id="in-company" placeholder="e.g. CAB NW Ltd"></div>
+      <div><label for="in-contact" style="margin-top:0">Who is doing the inspection</label><input id="in-contact"></div></div>
+      <label for="in-email">Their email</label><input id="in-email" type="email" placeholder="name@company.co.uk">
+      <label class="inline"><input type="checkbox" id="in-noemail" ${d.google ? '' : 'checked'}><span>Don't email them. Just give me the link (for WhatsApp or text).</span></label>
+      <div id="in-msg" style="margin-top:.9rem"></div>
+      <p style="margin:1rem 0 0"><button class="btn" id="in-send">${d.google ? 'Send' : 'Create link'}</button></p>
+    </div></div>
+    <div class="section"><h2>Sent inspections</h2>${d.inspections.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Client</th><th>Inspector</th><th>Sent</th><th>Status</th><th></th></tr></thead><tbody>${d.inspections.map(row).join('')}</tbody></table></div>` : '<div class="empty">Nothing sent yet.</div>'}</div>`;
+  const copy = async t => { try { await navigator.clipboard.writeText(t); } catch (e) { prompt('Copy this:', t); } };
+  $('#in-noemail').onchange = e => { $('#in-send').textContent = e.target.checked ? 'Create link' : 'Send'; };
+  $('#in-send').onclick = async () => {
+    const btn = $('#in-send'), contact = $('#in-contact').value.trim(), email = $('#in-email').value.trim(); btn.disabled = true;
+    try {
+      const r = await api('/api/inspections', { company: $('#in-company').value, contact, email, noEmail: $('#in-noemail').checked });
+      window.__insp = r;
+      inspections(`<div class="note ${r.emailed ? 'ok' : 'warnn'}" style="margin-bottom:1rem">${r.emailed ? `Sent to ${esc(email)}.` : `Link created for ${esc(contact)}. ${esc(r.emailError || 'Send it to them yourself.')}`}
+        <div class="linkout" style="margin:.5rem 0;word-break:break-all">${esc(r.link)}</div>
+        <button class="btn ghost" onclick="navigator.clipboard.writeText(window.__insp.link);this.textContent='Copied'">Copy link</button> <button class="btn ghost" onclick="navigator.clipboard.writeText(window.__insp.emailText);this.textContent='Copied'">Copy message to send</button></div>`);
+    } catch (e) { btn.disabled = false; $('#in-msg').innerHTML = `<div class="note err">${esc(e.message)}</div>`; }
+  };
+  document.querySelectorAll('[data-copy]').forEach(b => { b.onclick = async () => { await copy(b.dataset.copy); b.textContent = 'Copied'; }; });
+  document.querySelectorAll('[data-del]').forEach(b => { b.onclick = async () => { if (!confirm('Remove this inspection? The client\'s link will stop working.')) return; try { await api(`/api/inspections/${b.dataset.del}/delete`, {}); inspections(); } catch (e) { alert(e.message); } }; });
+  document.querySelectorAll('[data-refile]').forEach(b => { b.onclick = async () => { b.textContent = 'Filing...'; try { await api(`/api/inspections/${b.dataset.refile}/refile`, {}); } catch (e) { alert(e.message); } inspections(); }; });
 }
 
 // ---- staff: who can log in. Each person chooses their own password from a one-use link. ----

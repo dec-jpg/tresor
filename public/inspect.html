@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Work equipment inspection</title>
+<link rel="stylesheet" href="/pack/sign.css">
+<style>
+input[type=date],select,textarea{width:100%;padding:10px 12px;border:1px solid #b9c0cc;border-radius:8px;font:inherit;background:#fff;color:inherit;min-height:46px}
+textarea{resize:vertical}
+select:focus,textarea:focus{outline:2px solid #5b8def;outline-offset:1px}
+.itemhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.chk{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.opts{display:flex;gap:6px;flex:none}
+.opts label{margin:0;font-weight:400;position:relative;cursor:pointer}
+.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opts span{display:block;padding:8px 12px;border:1px solid #b9c0cc;border-radius:8px;font-size:14px;min-width:58px;text-align:center}
+.opts input:focus-visible+span{outline:2px solid #5b8def;outline-offset:1px}
+.opts input:checked+span{background:var(--muted);border-color:var(--muted);color:#fff;font-weight:600}
+.opts input[value=Pass]:checked+span{background:var(--go);border-color:var(--go)}
+.opts input[value=Defect]:checked+span{background:var(--bad);border-color:var(--bad)}
+.checks{margin-top:18px}
+.add{width:100%;margin:0 0 16px;padding:13px;border-style:dashed;font-weight:600}
+@media(max-width:600px){.chk{display:block}.opts{margin-top:8px}.opts label{flex:1}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><h1 id="h1">Work equipment inspection</h1><p id="sub">Loading...</p></div></header>
+<main>
+  <div id="bad" class="card hide"><h2>This link isn't working</h2>
+    <p>Please open the full link from your email or message. If it still doesn't work, ask Hannah at Safety Simplified for a new one: <a href="mailto:hannah@safety-simplified.com">hannah@safety-simplified.com</a>.</p></div>
+  <div id="already" class="card done hide"><h2>Already signed. Thank you.</h2><p id="alreadytext"></p></div>
+
+  <div id="app" class="hide">
+    <div class="card"><h2>Inspection details</h2>
+      <div class="row">
+        <div><label for="name">Inspected by (full name)</label><input type="text" id="name" autocomplete="name"></div>
+        <div><label for="date">Date of inspection</label><input type="date" id="date"></div>
+      </div>
+      <label for="site">Site or location</label><input type="text" id="site">
+    </div>
+    <div id="items"></div>
+    <button type="button" class="add" id="add">Add another item</button>
+    <div class="card"><h2>Sign the inspection</h2>
+      <p id="declare"></p>
+      <label for="pad">Draw your signature</label>
+      <canvas id="pad" class="pad" tabindex="0" aria-label="Signature area. Draw with your finger or mouse."></canvas>
+      <div class="padbar"><span>Use your finger, or a mouse on a computer.</span><button type="button" id="clear">Clear</button></div>
+      <div id="formmsg" class="msg bad hide" role="alert"></div>
+      <button type="button" class="primary" id="sign">Sign and submit</button>
+    </div>
+  </div>
+
+  <div id="done" class="card done hide"><h2 id="donetitle"></h2><p id="donetext"></p>
+    <p><button type="button" id="download">Download your copy (PDF)</button></p>
+    <div id="donemsg" class="msg warn hide" role="alert"></div>
+    <p><button type="button" class="link hide" id="retry">Try sending again</button></p></div>
+</main>
+<footer class="foot">Prepared by Safety Simplified Ltd.</footer>
+<script src="/pack/jspdf.umd.min.js"></script>
+<script src="/pack/inspection-form.js"></script>
+<script src="/pack/inspection-pdf.js"></script>
+<script src="/pack/pad.js"></script>
+<script>
+(function () {
+  var F = window.InspectionForm, job = null, pad = null, sent = null, n = 0;
+  function $(id) { return document.getElementById(id); }
+  function show(id, on) { $(id).classList.toggle('hide', !on); }
+  function two(x) { return (x < 10 ? '0' : '') + x; }
+  function iso(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+  function opts(list) { return list.map(function (t) { return '<option>' + t + '</option>'; }).join(''); }
+  var api = '/api/inspect/' + encodeURIComponent(location.pathname.split('/').filter(Boolean).pop());
+
+  fetch(api).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+    $('h1').textContent = 'Work equipment inspection for ' + j.company;
+    if (j.signed) {
+      var d = new Date(j.signed_at); $('sub').textContent = 'Signed';
+      $('alreadytext').textContent = 'This inspection was signed on ' + iso(d).split('-').reverse().join('/') + '. There is nothing else you need to do.';
+      return show('already', true);
+    }
+    job = j; $('sub').textContent = 'Add each tool or item of equipment, mark the checks, then sign once at the bottom.';
+    $('name').value = j.contact; $('date').value = $('date').max = iso(new Date()); $('declare').textContent = F.DECLARATION;
+    add(); show('app', true); pad = window.SignaturePad($('pad'), $('clear'));
+  }).catch(function () { $('sub').textContent = ''; show('bad', true); });
+
+  function cards() { return Array.prototype.slice.call(document.querySelectorAll('.item')); }
+  function renumber() { var c = cards(); c.forEach(function (el, i) { el.querySelector('h2').textContent = 'Item ' + (i + 1); el.querySelector('.remove').classList.toggle('hide', c.length < 2); }); show('add', c.length < F.MAX_ITEMS); }
+  function add() {
+    var k = 'i' + (n++), el = document.createElement('section'); el.className = 'card item'; el.dataset.k = k;
+    el.innerHTML = '<div class="itemhead"><h2></h2><button type="button" class="link remove">Remove</button></div>' +
+      '<div class="row"><div><label for="' + k + 't">Type of equipment</label><select id="' + k + 't" data-f="type"><option value="">Select</option>' + opts(F.TYPES.map(function (x) { return x.t; })) + '</select></div>' +
+      '<div><label for="' + k + 'm">Make, model and ID or serial number</label><input type="text" id="' + k + 'm" data-f="make"></div></div>' +
+      '<label for="' + k + 'p">PAT test date (mains tools, leave blank if it does not apply)</label><input type="date" id="' + k + 'p" data-f="pat" max="' + iso(new Date()) + '">' +
+      '<div class="checks hide"><p class="small">Mark every line. Checks that do not apply to this type are already marked N/A, and you can change them.</p>' + F.CHECKS.map(function (c) {
+        return '<div class="chk" role="radiogroup" aria-label="' + c.t + '"><div>' + c.t + '</div><div class="opts">' + ['Pass', 'Defect', 'N/A'].map(function (v) { return '<label><input type="radio" name="' + k + c.id + '" value="' + v + '"><span>' + v + '</span></label>'; }).join('') + '</div></div>'; }).join('') +
+      '<div class="row"><div><label for="' + k + 'r">Result</label><select id="' + k + 'r" data-f="result"><option value="">Select</option>' + opts([F.FIT, F.DEFECTIVE]) + '</select></div>' +
+      '<div><label for="' + k + 'a">Action taken</label><select id="' + k + 'a" data-f="action">' + opts(F.ACTIONS) + '</select></div></div>' +
+      '<div class="dfx hide"><label for="' + k + 'd">Defect details</label><textarea id="' + k + 'd" data-f="defects" rows="2"></textarea></div>' +
+      '<label for="' + k + 'c">Comments (optional)</label><textarea id="' + k + 'c" data-f="comments" rows="2"></textarea></div>' +
+      '<div class="msg bad hide" role="alert"></div>';
+    var f = function (name) { return el.querySelector('[data-f=' + name + ']'); }, auto = [];
+    var syncDefect = function () { el.querySelector('.dfx').classList.toggle('hide', f('result').value !== F.DEFECTIVE); };
+    f('type').addEventListener('change', function () {
+      var t = F.TYPES.filter(function (x) { return x.t === f('type').value; })[0];
+      auto.forEach(function (id) { var r = el.querySelector('input[name="' + k + id + '"][value="N/A"]'); if (r.checked) r.checked = false; });
+      auto = t ? t.na.filter(function (id) { return !el.querySelector('input[name="' + k + id + '"]:checked'); }) : [];
+      auto.forEach(function (id) { el.querySelector('input[name="' + k + id + '"][value="N/A"]').checked = true; });
+      el.querySelector('.checks').classList.toggle('hide', !t);
+    });
+    el.addEventListener('change', function (e) { // a defect makes the item defective without being told twice
+      if (e.target.type === 'radio' && e.target.value === 'Defect') f('result').value = F.DEFECTIVE;
+      syncDefect(); el.querySelector('.msg').classList.add('hide');
+    });
+    el.querySelector('.remove').addEventListener('click', function () { if (confirm('Remove this item?')) { el.remove(); renumber(); } });
+    $('items').appendChild(el); renumber(); return el;
+  }
+  $('add').addEventListener('click', function () { add().scrollIntoView({ behavior: 'smooth' }); });
+
+  function read(el) {
+    var it = { checks: {} };
+    el.querySelectorAll('[data-f]').forEach(function (x) { it[x.dataset.f] = x.value.trim(); });
+    F.CHECKS.forEach(function (c) { var r = el.querySelector('input[name="' + el.dataset.k + c.id + '"]:checked'); it.checks[c.id] = r ? r.value : ''; });
+    if (it.result !== F.DEFECTIVE) it.defects = '';
+    return it;
+  }
+  function fail(msg) { $('formmsg').textContent = msg; show('formmsg', true); }
+
+  $('sign').addEventListener('click', function () {
+    show('formmsg', false);
+    var rec = { company: job.company, ref: job.ref, inspected_by: $('name').value.trim(), date: $('date').value, site: $('site').value.trim(), items: [] };
+    if (!rec.inspected_by) return fail('Enter the full name of the person inspecting.');
+    if (!rec.date) return fail('Enter the date of the inspection.');
+    if (!rec.site) return fail('Enter the site or location.');
+    var list = cards();
+    for (var i = 0; i < list.length; i++) {
+      var it = read(list[i]), wrong = F.problem(it);
+      if (wrong) { var m = list[i].querySelector(':scope > .msg'); m.textContent = wrong; m.classList.remove('hide'); m.scrollIntoView({ block: 'center' }); return fail('Item ' + (i + 1) + ': ' + wrong); }
+      rec.items.push(it);
+    }
+    if (!pad.signed()) return fail('Draw your signature in the box.');
+    var btn = $('sign'); btn.disabled = true; btn.textContent = 'Signing...';
+    setTimeout(function () {
+      try {
+        var s = pad.image(), now = new Date(), doc = window.inspectionPDF(window.jspdf.jsPDF, rec, { image: s.data, ratio: s.ratio, at: now });
+        rec.pdf = doc.output('datauristring').split(',')[1];
+        sent = { doc: doc, body: JSON.stringify(rec), name: (job.company + ' - Work Equipment Inspection - signed ' + iso(now).split('-').reverse().join('-')).replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf' };
+        show('app', false); show('done', true); window.scrollTo(0, 0); deliver();
+      } catch (e) { btn.disabled = false; btn.textContent = 'Sign and submit'; fail('Something went wrong creating your signed copy. Please try again, or contact hannah@safety-simplified.com.'); }
+    }, 30);
+  });
+
+  function deliver() {
+    show('retry', false); show('donemsg', false);
+    $('donetitle').textContent = 'Sending your inspection...'; $('donetext').textContent = 'Please keep this page open for a moment.';
+    fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: sent.body }).then(function (r) {
+      if (!r.ok && r.status !== 409) throw 0;
+      $('donetitle').textContent = 'Signed. Thank you.'; $('donetext').textContent = 'Your inspection has been sent to Safety Simplified. There is nothing else you need to do.';
+    }).catch(function () {
+      $('donetitle').textContent = 'Signed, but not sent yet'; $('donetext').textContent = '';
+      $('donemsg').textContent = 'We could not send your inspection. Check your connection and try again, or download it and email it to hannah@safety-simplified.com.';
+      show('donemsg', true); show('retry', true);
+    });
+  }
+  $('retry').addEventListener('click', deliver);
+  $('download').addEventListener('click', function () { if (sent) sent.doc.save(sent.name); });
+})();
+</script>
+</body>
+</html>
