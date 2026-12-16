@@ -104,6 +104,13 @@ details.look p { padding: 0 .9rem .9rem; font-size: .92rem; white-space: pre-wra
 .sumrow b { display: block; font-size: .93rem; } .sumrow span.s { font-size: .78rem; color: var(--ink-2); }
 .big { font-size: 3rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: #fff; padding: .7rem 1rem; border-radius: 10px; font-size: .9rem; z-index: 30; max-width: calc(100% - 2rem); box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.daybar + .err { margin-bottom: .9rem; } .job a:not(.btn) { color: var(--accent, #1f3a5f); font-weight: 600; }
+.job { padding: 1rem; margin-bottom: .8rem; } .job h2 { margin-top: .1rem; } .offjob { opacity: .75; }
+.daybar { display: flex; justify-content: space-between; align-items: center; margin-bottom: .9rem; text-align: center; }
+.daynote { font-size: .85rem; color: var(--ink-2); text-align: center; margin: 0 0 .8rem; }
+.signed { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .8rem; } .signed img { display: block; height: 64px; max-width: 100%; object-fit: contain; object-position: left; }
+#pad { display: block; width: 100%; height: 170px; border: 1.5px dashed var(--ink-2); border-radius: 12px; background: #fff; margin-top: .6rem; touch-action: none; }
+button.link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; } button.link.small { font-size: .85rem; }
 .set-sec { padding: 1rem; } .set-sec + .set-sec { border-top: 1px solid var(--line); }
 .set-grid { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: .6rem; }
 </style>
@@ -132,10 +139,8 @@ async function api(url, body, method) {
 function toast(msg) { const t = $('#toast'); t.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => t.innerHTML = '', 4500); }
 
 // ---------- login ----------
-const reviewer = () => (me && me.guest ? 'Safety Simplified' : 'Frank');
+const office = () => me && me.role !== 'auditor';
 function login(err) {
-  let back = ''; try { back = localStorage.getItem('tresor-portal') || ''; } catch (e) {}
-  if (back && !err) { $('#root').innerHTML = `<div class="login-wrap"><div class="login-card">${wordmark}<p class="muted small" style="margin:.3rem 0 1rem">Site audits</p><p>Your session has ended. Open Audits from your portal again to carry on: nothing you saved is lost.</p><a class="btn block" style="margin-top:1.2rem" href="${esc(back)}">Back to your portal</a><p class="small muted" style="margin-top:1rem"><button id="staff" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">Safety Simplified staff log in</button></p></div></div>`; $('#staff').onclick = () => { try { localStorage.removeItem('tresor-portal'); } catch (e) {} login(); }; return; }
   $('#root').innerHTML = `<div class="login-wrap"><form class="login-card" id="lf">${wordmark}<p class="muted small" style="margin:.3rem 0 1rem">Site audits</p>
     ${err ? `<div class="err">${esc(err)}</div>` : ''}
     <label class="l" for="em">Email</label><input type="email" id="em" autocomplete="username" required>
@@ -145,16 +150,16 @@ function login(err) {
 }
 
 // ---------- home: sites and audits ----------
-let homeTab = 'sites';
+let homeTab = 'today', onDay = null; // onDay: the day being looked at, or null for today
 async function home() {
   S = null;
-  $('#root').innerHTML = `<header class="top">${wordmark}<div class="row" style="gap:1rem">${me.guest ? `<a href="${esc(me.client.url)}">Back to ${esc(me.client.name)} portal</a>` : '<a href="/">Clients</a><a href="#/questions">Questions</a><button class="link" id="lo">Sign out</button>'}</div></header><main class="wrap"><div class="row between" style="margin-bottom:.8rem"><h1>Site audits</h1></div>
-    <div class="tabs"><button data-tab="sites" class="${homeTab === 'sites' ? 'on' : ''}">Sites</button><button data-tab="audits" class="${homeTab === 'audits' ? 'on' : ''}">Audits</button></div><div id="content"><p class="muted">Loading…</p></div></main>`;
+  $('#root').innerHTML = `<header class="top">${wordmark}<div class="row" style="gap:1rem">${office() ? '<a href="/">Dashboard</a><a href="#/questions">Questions</a>' : ''}<button class="link" id="lo">Sign out</button></div></header><main class="wrap"><div class="row between" style="margin-bottom:.8rem"><h1>Site audits</h1></div>
+    <div class="tabs"><button data-tab="today" class="${homeTab === 'today' ? 'on' : ''}">Today</button><button data-tab="sites" class="${homeTab === 'sites' ? 'on' : ''}">Sites</button><button data-tab="audits" class="${homeTab === 'audits' ? 'on' : ''}">Audits</button></div><div id="content"><p class="muted">Loading…</p></div></main>`;
   if ($('#lo')) $('#lo').onclick = async () => { await api('/api/logout', {}); me = null; login(); };
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { homeTab = b.dataset.tab; home(); });
-  try { homeTab === 'sites' ? await sitesView() : await auditsView(); } catch (e) { $('#content').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  try { await { today: todayView, sites: sitesView, audits: auditsView }[homeTab](); } catch (e) { $('#content').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
-const statusPill = a => a.status === 'draft' ? '<span class="pill r-low">In progress</span>' : a.status === 'submitted' ? `<span class="pill r-acc">With ${reviewer()}</span>` : '<span class="pill r-compliant">Published</span>';
+const statusPill = a => a.status === 'draft' ? '<span class="pill r-low">In progress</span>' : a.status === 'submitted' ? '<span class="pill r-acc">With Frank</span>' : '<span class="pill r-compliant">Approved</span>';
 async function sitesView() {
   const { sites } = await api('/api/audit/sites');
   $('#content').innerHTML = `${sites.length ? `<div class="card">${sites.map(s => {
@@ -166,16 +171,49 @@ async function sitesView() {
       <div class="row">${l && l.status === 'draft' ? `<a class="btn" href="#/a/${l.id}">Continue visit ${l.visit_no}</a>` : `<button class="btn" data-start="${s.id}">Start ${l ? 'visit ' + (l.visit_no + 1) : 'first visit'}</button>`}
         ${l && l.status !== 'draft' ? `<a class="btn ghost" href="#/a/${l.id}">Open last audit</a>` : ''}</div></div>`; }).join('')}</div>` : '<p class="muted">No sites yet. Add the first one below.</p>'}
     <details class="card" style="margin-top:1rem" ${sites.length ? '' : 'open'}><summary class="pad" style="font-weight:700;cursor:pointer">Add a site</summary><form class="pad" id="sf" style="padding-top:0">
-      ${me.guest ? '' : '<label class="l" for="s-client">Client</label><input type="text" id="s-client" required>'}
+      <label class="l" for="s-client">Client</label><input type="text" id="s-client" required>
       <label class="l" for="s-site">Site name</label><input type="text" id="s-site" required>
       <label class="l" for="s-address">Address</label><input type="text" id="s-address">
       <label class="l" for="s-manager">Site manager</label><input type="text" id="s-manager">
       <button class="btn" style="margin-top:1rem">Add site</button></form></details>`;
-  $('#sf').onsubmit = async e => { e.preventDefault(); try { await api('/api/audit/sites', { client: me.guest ? '' : $('#s-client').value, site: $('#s-site').value, address: $('#s-address').value, manager: $('#s-manager').value }); toast('Site added.'); home(); } catch (x) { toast(x.message); } };
+  $('#sf').onsubmit = async e => { e.preventDefault(); try { await api('/api/audit/sites', { client: $('#s-client').value, site: $('#s-site').value, address: $('#s-address').value, manager: $('#s-manager').value }); toast('Site added.'); home(); } catch (x) { toast(x.message); } };
   document.querySelectorAll('[data-start]').forEach(b => b.onclick = async () => {
     b.disabled = true;
-    const loc = await new Promise(res => { if (!navigator.geolocation) return res(null); const t = setTimeout(() => res(null), 3000); navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, () => { clearTimeout(t); res(null); }, { timeout: 2800 }); });
-    try { const r = await api('/api/audits', { site_id: Number(b.dataset.start), location: loc }); window.location.hash = '#/a/' + r.id; } catch (x) { toast(x.message); b.disabled = false; }
+    try { const r = await api('/api/audits', { site_id: Number(b.dataset.start), location: await here() }); window.location.hash = '#/a/' + r.id; } catch (x) { toast(x.message); b.disabled = false; }
+  });
+}
+const here = () => new Promise(res => { if (!navigator.geolocation) return res(null); const t = setTimeout(() => res(null), 3000); navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, () => { clearTimeout(t); res(null); }, { timeout: 2800 }); });
+
+// ---------- today: the jobs on Hannah's schedule for the day, in the order she has put them ----------
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const longDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const isMine = j => String(j.who || '').toLowerCase().split(' ')[0] === String(me.name || '').toLowerCase().split(' ')[0];
+async function todayView(fresh) {
+  if (fresh) await api('/api/schedule/refresh', {});
+  const d = await api(`/api/schedule?late=1${onDay ? `&from=${onDay}` : ''}`), day = onDay || d.today, items = (d.days[0] || { items: [] }).items;
+  const job = (j, late) => {
+    const go = j.status === 'draft' ? `<a class="btn block" href="#/a/${j.audit_id}">Continue audit</a>` : j.status === 'submitted' || j.status === 'published' ? `<a class="btn ghost block" href="#/a/${j.audit_id}">Open audit</a>`
+      : j.status === 'before' ? '' : `<button class="btn ${j.status === 'off' || !(isMine(j) || office()) ? 'ghost ' : ''}block" data-job="${esc(j.key)}">Start audit</button>`;
+    return `<div class="card job ${j.status === 'off' ? 'offjob' : ''}"><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><div class="mono">${esc(j.client)}</div><h2>${esc(j.name)}</h2></div>${j.status === 'planned' ? (isMine(j) ? '' : `<span class="pill r-none">${esc(j.who)}</span>`) : j.status === 'off' ? '<span class="pill r-medium">Not going ahead</span>' : j.status === 'before' ? '' : statusPill(j)}</div>
+      <p class="muted small" style="margin:.25rem 0 .5rem">${late ? `<b>${longDay(j.date)}</b> · ` : ''}${esc(j.address)}</p>
+      ${j.off ? `<p class="small" style="margin:0 0 .5rem">${esc(j.off)}</p>` : ''}${j.notes.map(n => `<p class="small" style="margin:0 0 .5rem">${esc(n)}</p>`).join('')}
+      <div class="row small" style="margin-bottom:.8rem"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address)}" target="_blank" rel="noopener">Directions</a>${j.tel ? `<a href="tel:${esc(j.tel)}">Call ${esc(j.contact || j.tel)}</a>` : j.contact ? `<span class="muted">Contact: ${esc(j.contact)}</span>` : ''}</div>${go}</div>`; };
+  // Frank's jobs come under Mick's on Mick's phone, and the other way round. The office sees the day as it is written.
+  const jobs = items.filter(i => i.type === 'job'), others = office() && !jobs.some(isMine) ? [] : jobs.filter(j => !isMine(j));
+  const main = items.filter(i => !others.includes(i));
+  $('#content').innerHTML = `<div class="daybar"><button class="btn sm ghost" data-day="-1" aria-label="Day before">‹</button><div><b>${longDay(day)}</b>${day === d.today ? '<span class="pill r-acc" style="margin-left:.4rem">Today</span>' : '<div><button class="link small" id="back-today">Back to today</button></div>'}</div><button class="btn sm ghost" data-day="1" aria-label="Day after">›</button></div>
+    ${d.error ? `<div class="err">The schedule could not be read just now, so this is how it was ${d.read_at ? 'at ' + new Date(d.read_at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }) : 'last time'}.</div>` : !d.read_at ? '<div class="err">The schedule is not connected yet. Audits can still be started from Sites.</div>' : ''}
+    ${main.map(i => i.type === 'note' ? `<p class="daynote">${esc(i.text)}</p>` : job(i)).join('')}
+    ${main.some(i => i.type === 'job') ? '' : `<p class="muted" style="text-align:center;padding:1.2rem 0">${office() ? 'No audits planned.' : 'No audits for you on this day.'}</p>`}
+    ${others.length ? `<h3 style="margin:1.4rem 0 .6rem">Someone else's today</h3>${others.map(j => job(j)).join('')}` : ''}
+    ${day === d.today && d.late.filter(j => office() || isMine(j)).length ? `<h3 style="margin:1.4rem 0 .6rem">Not finished from earlier</h3>${d.late.filter(j => office() || isMine(j)).map(j => job(j, true)).join('')}` : ''}
+    <p class="small muted" style="margin-top:1.2rem;text-align:center">${d.read_at ? `Schedule read at ${new Date(d.read_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. ` : ''}<button class="link small" id="reread">Read it again</button></p>`;
+  document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { const n = addDays(day, Number(b.dataset.day)); onDay = n === d.today ? null : n; todayView().catch(e => toast(e.message)); });
+  $('#back-today') && ($('#back-today').onclick = () => { onDay = null; todayView().catch(e => toast(e.message)); });
+  $('#reread').onclick = e => { e.target.textContent = 'Reading…'; todayView(true).catch(x => toast(x.message)); };
+  document.querySelectorAll('[data-job]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Opening…';
+    try { const r = await api('/api/audits', { job: b.dataset.job, location: await here() }); window.location.hash = '#/a/' + r.id; } catch (x) { toast(x.message); b.disabled = false; b.textContent = 'Start audit'; }
   });
 }
 async function auditsView() {
@@ -185,7 +223,7 @@ async function auditsView() {
 
 // ---------- the audit ----------
 const secData = id => (S.audit.data.sections[id] ||= {});
-const readOnly = () => S.audit.status === 'published';
+const readOnly = () => S.audit.status === 'published' || (S.audit.status === 'submitted' && !office());
 const need = id => (S.missing.find(m => m.section === id) || { need: [] }).need;
 const touched = s => { const d = S.audit.data.sections[s.id] || {}; return d.rating || d.note || S.photos.some(p => p.section === s.id); };
 function queueSave() { dirty = true; setSaved('Saving…'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
@@ -206,7 +244,7 @@ async function openAudit(id) {
   paint();
 }
 function shell(inner, foot) {
-  $('#root').innerHTML = `<header class="top"><a href="#/" aria-label="Back to sites">‹ Sites</a><div class="ctx"><b>${esc(S.site.site)}</b><span>${esc(S.site.client)} · Visit ${S.audit.visit_no}</span></div><span class="saved" id="saved">${readOnly() ? 'Published' : 'Saved'}</span></header>
+  $('#root').innerHTML = `<header class="top"><a href="#/" aria-label="Back to the list">‹ Back</a><div class="ctx"><b>${esc(S.site.site)}</b><span>${esc(S.site.client)} · Visit ${S.audit.visit_no}</span></div><span class="saved" id="saved">${S.audit.status === 'published' ? 'Approved' : readOnly() ? 'Sent' : 'Saved'}</span></header>
     <main class="wrap">${inner}</main>${foot ? `<div class="foot"><div class="in">${foot}</div></div>` : ''}`;
 }
 function progHTML() {
@@ -318,52 +356,98 @@ function shrink(file) {
 function paintSummary() {
   const a = S.audit, st = a.status, total = S.missing.length, ro = readOnly();
   const counts = Object.fromEntries([...RATINGS, 'na'].map(r => [r, S.template.sections.filter(s => (a.data.sections[s.id] || {}).rating === r).length]));
-  const prev = S.previous.filter(p => p.score != null);
+  const prev = S.previous.filter(p => p.score != null), unsigned = !S.signed.auditor || !S.signed.manager;
   shell(`${progHTML()}
     <div class="card pad"><div class="row between" style="align-items:flex-end"><div><div class="mono">${st === 'draft' ? 'Score so far' : 'Score'}</div><div class="big">${S.live_score == null ? '0' : S.live_score}%</div></div>
-      <div style="text-align:right">${st === 'draft' ? '<span class="pill r-low">In progress</span>' : st === 'submitted' ? '<span class="pill r-acc">Waiting for review</span>' : '<span class="pill r-compliant">Published</span>'}
+      <div style="text-align:right">${st === 'draft' ? '<span class="pill r-low">In progress</span>' : st === 'submitted' ? '<span class="pill r-acc">Waiting for review</span>' : '<span class="pill r-compliant">Approved</span>'}
         ${prev.length ? `<div class="small muted" style="margin-top:.4rem">Last visit ${prev[0].score}%</div>` : ''}</div></div>
       <div class="row" style="margin-top:.7rem;gap:.35rem">${[...RATINGS, 'na'].filter(r => counts[r]).map(r => `<span class="pill r-${r}">${counts[r]} ${RLABEL[r]}</span>`).join('')}</div></div>
     <div class="card" style="margin-top:1rem">${S.template.sections.map((s, i) => { const d = a.data.sections[s.id] || {}, n = need(s.id);
       return `<button class="sumrow" data-go="${i}"><span><b>${i + 1}. ${esc(s.title)}</b><span class="s">${n.length ? `${n.length} thing${n.length > 1 ? 's' : ''} to finish` : `${S.photos.filter(p => p.section === s.id).length} photos${S.actions.filter(x => x.section === s.id).length ? ' · ' + S.actions.filter(x => x.section === s.id).length + ' action(s)' : ''}`}${Number(s.weight) > 1 ? ' · counts ×' + Number(s.weight) : ''}</span></span>
         <span class="pill r-${d.rating || 'none'}">${d.rating ? RLABEL[d.rating] : 'To do'}</span></button>`; }).join('')}</div>
-    <div class="card pad" style="margin-top:1rem"><label class="l" for="mgr" style="margin-top:0">Site manager seen on this visit</label><input type="text" id="mgr" value="${esc(a.data.manager || '')}" ${ro ? 'disabled' : ''}></div>
+    <div class="card pad" style="margin-top:1rem"><h3>Sign-off</h3>
+      <label class="l" for="mgr">Site manager seen on this visit</label><input type="text" id="mgr" value="${esc(a.data.manager || '')}" ${ro ? 'disabled' : ''}>
+      ${signHTML('manager')}${signHTML('auditor')}</div>
     <div class="stack" style="margin-top:1rem">
-      ${st === 'draft' ? `<button class="btn block" id="submit" ${total ? 'disabled' : ''}>${total ? `${total} section${total > 1 ? 's' : ''} still to finish` : 'Send to ' + reviewer()}</button><button class="btn danger sm" id="del" style="justify-self:start">Delete this visit</button>` : ''}
-      ${st === 'submitted' && !me.guest ? `<button class="btn block" id="publish" ${total ? 'disabled' : ''}>Publish</button><div class="row"><button class="btn ghost" id="pdf">Download draft report</button><button class="btn ghost" id="return">Send back to the auditor</button></div><p class="small muted">Anything can still be changed before publishing: open a section to edit it.</p>` : ''}
-      ${st === 'submitted' && me.guest ? `<button class="btn block ghost" id="pdf">Download draft report</button><p class="small muted">Sent to Safety Simplified, who review and publish it. It shows on your portal's Audits page once published.</p>` : ''}
-      ${st === 'published' ? `<button class="btn block" id="pdf">Download report (PDF)</button><p class="small muted">Published ${fmtDate(a.published_at)} by ${esc(a.published_by || '')}.</p>` : ''}
+      ${st === 'draft' ? `<button class="btn block" id="submit" ${total || unsigned ? 'disabled' : ''}>${total ? `${total} section${total > 1 ? 's' : ''} still to finish` : unsigned ? 'Both signatures needed above' : 'Send to Frank'}</button><button class="btn danger sm" id="del" style="justify-self:start">Delete this visit</button>` : ''}
+      ${st === 'submitted' && office() ? `<button class="btn block" id="publish" ${total ? 'disabled' : ''}>Approve audit</button><div class="row"><button class="btn ghost" id="pdf">Download draft report</button><button class="btn ghost" id="return">Send back to the auditor</button></div><p class="small muted">Anything can still be changed before you approve it: open a section to edit it. Approving it makes the invoice for Hannah to send.</p>` : ''}
+      ${st === 'submitted' && !office() ? '<button class="btn block ghost" id="pdf">Download draft report</button><p class="small muted">Sent to Frank to check. If anything needs changing he will send it back to you.</p>' : ''}
+      ${st === 'published' ? `<button class="btn block" id="pdf">Download report (PDF)</button><p class="small muted">Approved ${fmtDate(a.published_at)} by ${esc(a.published_by || '')}.</p>` : ''}
     </div>`);
   bindGo();
   $('#mgr').oninput = e => { a.data.manager = e.target.value; queueSave(); };
   const act = (sel, fn) => $(sel) && ($(sel).onclick = async () => { const b = $(sel); b.disabled = true; try { await save(); await fn(); } catch (e) { toast(e.message); b.disabled = false; } });
-  act('#submit', async () => { await api(`/api/audits/${a.id}/submit`, {}); await refresh(); S.at = 'summary'; paint(); toast(`Sent to ${reviewer()} for review.`); });
-  act('#publish', async () => { await api(`/api/audits/${a.id}/publish`, {}); await refresh(); S.at = 'summary'; paint(); toast('Published.'); });
+  act('#submit', async () => { await api(`/api/audits/${a.id}/submit`, {}); await refresh(); S.at = 'summary'; paint(); toast('Sent to Frank.'); });
+  act('#publish', async () => { const r = await api(`/api/audits/${a.id}/publish`, {}); await refresh(); S.at = 'summary'; paint(); toast(r.invoice ? `Approved. Invoice ${r.invoice} is ready for Hannah.` : 'Approved. This client is not charged for audits, so there is no invoice.'); });
+  bindSign();
   act('#return', async () => { await api(`/api/audits/${a.id}/return`, {}); await refresh(); S.at = 'summary'; paint(); toast('Sent back.'); });
   act('#pdf', async () => { toast('Building the report…'); await report(); $('#pdf').disabled = false; });
   $('#del') && ($('#del').onclick = async () => { const b = $('#del'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to delete this visit and its photos'; return; } try { await api('/api/audits/' + a.id, null, 'DELETE'); location.hash = '#/'; } catch (e) { toast(e.message); } });
 }
 
+// ---------- sign-off: drawn with a finger on the phone ----------
+let signing = null; // 'auditor' or 'manager' while its box is open
+const SIGN = { manager: ['Site manager', 'The findings were discussed with me on site today. The full report follows once Safety Simplified has checked it.'], auditor: ['Auditor', 'I carried out this audit and it records what I found on the day.'] };
+function signHTML(who) {
+  const [title, says] = SIGN[who], s = S.signed[who], draft = S.audit.status === 'draft';
+  if (s) return `<div class="signed"><div class="row between"><b class="small">${title}</b>${draft ? `<button class="link small" data-unsign="${who}">Do it again</button>` : ''}</div>${s.drawn ? `<img src="/api/audits/${S.audit.id}/sign/${who}?t=${encodeURIComponent(s.signed_at)}" alt="Signature of ${esc(s.name)}"><div class="small">${esc(s.name)}${s.role ? ', ' + esc(s.role) : ''} <span class="muted">· ${fmtDate(s.signed_at)}</span></div>` : `<div class="small">${s.name ? esc(s.name) + ' did' : 'Did'} not sign: ${esc(s.reason)}</div>`}</div>`;
+  if (!draft) return `<div class="signed"><b class="small">${title}</b><div class="small muted">Not signed</div></div>`;
+  if (signing !== who) return `<div class="signed row between"><b class="small">${title}</b><div class="row" style="gap:.4rem">${who === 'manager' ? '<button class="btn sm ghost" data-sign="away">Could not sign</button>' : ''}<button class="btn sm" data-sign="${who}">Sign</button></div></div>`;
+  return `<div class="signed"><b class="small">${title}</b><p class="small muted" style="margin:.2rem 0 .5rem">${says}</p>
+    <input type="text" id="sg-name" placeholder="Name" aria-label="Name" value="${esc(who === 'manager' ? S.audit.data.manager || '' : me.name)}">
+    <canvas id="pad" aria-label="Sign here"></canvas><div class="row between" style="margin-top:.5rem"><button class="btn sm ghost" id="sg-clear">Clear</button><div class="row" style="gap:.4rem"><button class="btn sm ghost" id="sg-stop">Cancel</button><button class="btn sm" id="sg-save">Save signature</button></div></div></div>`;
+}
+function bindSign() {
+  const again = () => { const y = window.scrollY; paintSummary(); window.scrollTo(0, y); };
+  const send = async body => { await save(); await api(`/api/audits/${S.audit.id}/sign`, body); signing = null; await refresh(); S.at = 'summary'; again(); };
+  document.querySelectorAll('[data-unsign]').forEach(b => b.onclick = async () => { try { await api(`/api/audits/${S.audit.id}/sign/${b.dataset.unsign}`, null, 'DELETE'); signing = b.dataset.unsign; await refresh(); S.at = 'summary'; again(); } catch (e) { toast(e.message); } });
+  document.querySelectorAll('[data-sign]').forEach(b => b.onclick = async () => {
+    if (b.dataset.sign !== 'away') { signing = b.dataset.sign; return again(); }
+    const reason = prompt('Why could the site manager not sign?', 'Not on site at the end of the visit'); if (!reason || !reason.trim()) return;
+    try { await send({ who: 'manager', name: S.audit.data.manager || '', reason }); } catch (e) { toast(e.message); }
+  });
+  const pad = $('#pad'); if (!pad) return;
+  const k = Math.max(2, window.devicePixelRatio || 1), w = pad.clientWidth, h = pad.clientHeight, c = pad.getContext('2d'); let drawn = 0, at = null;
+  pad.width = w * k; pad.height = h * k; c.scale(k, k); c.lineWidth = 2.2; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#14213a';
+  const pt = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  pad.onpointerdown = e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); at = pt(e); };
+  pad.onpointermove = e => { if (!at) return; for (const q of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) { const p = pt(q); c.beginPath(); c.moveTo(...at); c.lineTo(...p); c.stroke(); drawn += Math.hypot(p[0] - at[0], p[1] - at[1]); at = p; } };
+  pad.onpointerup = pad.onpointercancel = () => { at = null; };
+  $('#sg-clear').onclick = () => { c.clearRect(0, 0, w, h); drawn = 0; };
+  $('#sg-stop').onclick = () => { signing = null; again(); };
+  $('#sg-save').onclick = async () => {
+    if (drawn < 40) return toast('Sign in the box first.');
+    const name = $('#sg-name').value.trim(); if (!name) return toast('Enter the name of the person signing.');
+    const out = document.createElement('canvas'); out.width = 600; out.height = Math.round(600 * h / w); out.getContext('2d').drawImage(pad, 0, 0, out.width, out.height);
+    $('#sg-save').disabled = true;
+    try { if (signing === 'manager' && !S.audit.data.manager) { S.audit.data.manager = name; dirty = true; } await send({ who: signing, name, image: out.toDataURL('image/png') }); } catch (e) { toast(e.message); $('#sg-save') && ($('#sg-save').disabled = false); }
+  };
+}
+
 // ---------- the report ----------
+const picture = async url => { const r = await fetch(url, { credentials: 'same-origin' }); if (!r.ok) return null; const u = URL.createObjectURL(await r.blob()); try { const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); return { data: c.toDataURL('image/png'), w: im.width, h: im.height }; } catch (e) { return null; } finally { URL.revokeObjectURL(u); } };
 async function report() {
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, M = 15, CW = W - M * 2, a = S.audit, T = S.template, navy = [15, 26, 43];
   const COL = { compliant: [30, 122, 74], low: [138, 109, 0], medium: [178, 90, 0], high: [179, 38, 30], na: [93, 102, 97] };
   const docks = T.docks; let y = 0, page = 1;
-  const footer = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text(`${S.site.client} | ${S.site.site} | Visit ${a.visit_no}`, M, 289); doc.text(`Safety Simplified Ltd | Page ${page}`, W - M, 289, { align: 'right' }); };
+  const footer = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text(`${S.client.name} | ${S.site.site} | Visit ${a.visit_no}`, M, 289); doc.text(`Safety Simplified Ltd | Page ${page}`, W - M, 289, { align: 'right' }); };
   const newPage = () => { footer(); doc.addPage(); page++; y = 18; };
   const room = h => { if (y + h > 278) newPage(); };
   const text = (t, size, style, color, x, w, lh) => { doc.setFont('helvetica', style || 'normal'); doc.setFontSize(size); doc.setTextColor(...(color || [24, 32, 27])); const lines = doc.splitTextToSize(String(t || ''), w || CW); for (const l of lines) { room(lh || size * 0.45); doc.text(l, x || M, y); y += lh || size * 0.45; } };
   const chip = (r, x, yy) => { const label = RLABEL[r] || 'Not rated'; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); const w = doc.getTextWidth(label) + 5; doc.setFillColor(...(COL[r] || [120, 120, 120])); doc.roundedRect(x, yy - 3.8, w, 5.4, 1.2, 1.2, 'F'); doc.setTextColor(255); doc.text(label, x + 2.5, yy); return w; };
-  const when = fmtDate(a.submitted_at || a.started_at);
+  const when = fmtDate(a.on), clientName = S.client.name;
+  const [ours, theirs, sigM, sigA] = await Promise.all([picture('/brand/safety-simplified.png'), S.client.logo ? picture(`/api/audit-clients/${S.client.id}/logo?v=${S.client.logo}`) : null, ...['manager', 'auditor'].map(w => (S.signed[w] && S.signed[w].drawn ? picture(`/api/audits/${a.id}/sign/${w}`) : null))]);
+  const place = (p, x, yy, mw, mh, right) => { const z = Math.min(mw / p.w, mh / p.h), w = p.w * z, h = p.h * z; doc.addImage(p.data, 'PNG', right ? x - w : x, yy + (mh - h) / 2, w, h); };
 
   // cover band
-  doc.setFillColor(...navy); doc.rect(0, 0, W, 46, 'F');
-  doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text(T.name || 'Standard General Audit', M, 20);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(`${S.site.client}, ${S.site.site}`, M, 29); doc.setFontSize(9.5); doc.setTextColor(184, 196, 214); doc.text(`Visit ${a.visit_no} | ${when}${a.status !== 'published' ? ' | DRAFT, not yet published' : ''}`, M, 36);
-  doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Safety Simplified Ltd', W - M, 20, { align: 'right' });
-  y = 56;
-  const meta = [['Client', S.site.client], ['Site', S.site.site], ['Address', S.site.address || ''], ['Conducted on', when], ['Prepared by', a.auditor || ''], ['Site manager', a.data.manager || S.site.manager || '']].filter(m => m[1]);
+  if (ours) place(ours, M, 8, 66, 18); // our logo on the left, the client's on the right
+  if (theirs) place(theirs, W - M, 7, 56, 20, true);
+  doc.setFillColor(...navy); doc.rect(0, 33, W, 36, 'F');
+  doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.text(T.name || 'Standard General Audit', M, 46);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(doc.splitTextToSize(`${clientName}, ${S.site.site}`, CW)[0], M, 54); doc.setFontSize(9.5); doc.setTextColor(184, 196, 214); doc.text(`Visit ${a.visit_no} | ${when}${a.status !== 'published' ? ' | DRAFT, not yet approved' : ''}`, M, 61);
+  y = 79;
+  const meta = [['Client', clientName], ['Site', S.site.site], ['Address', S.site.address || ''], ['Conducted on', when], ['Prepared by', a.auditor || ''], ['Site manager', a.data.manager || S.site.manager || '']].filter(m => m[1]);
   meta.forEach((m, i) => { const x = M + (i % 2) * (CW / 2), yy = y + Math.floor(i / 2) * 11; doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(110); doc.text(m[0].toUpperCase(), x, yy); doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(24, 32, 27); doc.text(doc.splitTextToSize(m[1], CW / 2 - 4)[0], x, yy + 4.6); });
   y += Math.ceil(meta.length / 2) * 11 + 4;
   // score
@@ -410,12 +494,23 @@ async function report() {
     }
     y += 5; if (y < 272) { doc.setDrawColor(226); doc.line(M, y - 2.5, W - M, y - 2.5); y += 3; }
   });
-  room(30); y += 4; doc.setDrawColor(200); doc.line(M, y, W - M, y); y += 7;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(110); doc.text('AUDITOR', M, y); doc.text(a.status === 'published' ? 'REVIEWED AND PUBLISHED BY' : 'REVIEW', M + CW / 2, y); y += 5;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(24, 32, 27); doc.text(a.auditor || '', M, y); doc.text(a.status === 'published' ? `${a.published_by || ''}, ${fmtDate(a.published_at)}` : 'Awaiting review', M + CW / 2, y);
+  // sign-off: the two signatures from site, then who approved it
+  room(86); y += 4; text('Sign-off', 14, 'bold', navy, M, CW, 7); y += 1;
+  const bw = (CW - 6) / 2, top = y;
+  [['SITE MANAGER', S.signed.manager, sigM, SIGN.manager[1], a.data.manager], ['AUDITOR', S.signed.auditor, sigA, SIGN.auditor[1], a.auditor]].forEach(([head, s, pic, says, known], i) => {
+    const x = M + i * (bw + 6); doc.setDrawColor(210); doc.roundedRect(x, top, bw, 48, 1.5, 1.5);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(110); doc.text(head, x + 4, top + 6);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(75, 85, 80);
+    const line = !s ? (a.status === 'published' ? '' : 'Not signed yet') : s.drawn ? says : `Did not sign: ${s.reason}`; if (line) doc.text(doc.splitTextToSize(line, bw - 8), x + 4, top + 11);
+    if (pic) place(pic, x + 4, top + 19, bw - 8, 17);
+    doc.setDrawColor(190); doc.line(x + 4, top + 37.5, x + bw - 4, top + 37.5);
+    doc.setFontSize(10); doc.setTextColor(24, 32, 27); doc.text(doc.splitTextToSize((s && s.name) || known || '', bw - 34)[0] || '', x + 4, top + 43); if (s) doc.text(fmtDate(s.signed_at), x + bw - 4, top + 43, { align: 'right' });
+  });
+  y = top + 56; doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(24, 32, 27);
+  doc.text(a.status === 'published' ? `Checked and approved by ${a.published_by || 'Safety Simplified'}, Safety Simplified Ltd, ${fmtDate(a.published_at)}` : 'Waiting to be checked by Safety Simplified Ltd', M, y);
   footer();
   const clean = t => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
-  doc.save(`${clean(S.site.client)} - ${clean(S.site.site)} - Audit visit ${a.visit_no} - ${when}.pdf`);
+  doc.save(`${clean(clientName)} - ${clean(S.site.site)} - Audit visit ${a.visit_no} - ${when}.pdf`);
 }
 
 // ---------- the questions: wording, weights and required photos ----------
@@ -443,11 +538,10 @@ async function questions() {
 
 async function route() {
   if (!me) { try { me = (await api('/api/audit/me')).user; } catch (e) {} if (!me) return login(); }
-  try { me.guest ? localStorage.setItem('tresor-portal', me.client.url) : localStorage.removeItem('tresor-portal'); } catch (e) {}
-  if (me.guest && location.hash.replace(/^#\/?/, '') === 'questions') location.hash = '#/';
+  if (!office() && location.hash.replace(/^#\/?/, '') === 'questions') location.hash = '#/';
   if (S && dirty) await save();
-  const h = location.hash.replace(/^#\/?/, ''); const m = /^a\/(\d+)$/.exec(h);
-  if (m) return openAudit(Number(m[1]));
+  const h = location.hash.replace(/^#\/?/, ''); const m = /^a\/(\d+)(\/report)?$/.exec(h);
+  if (m) { signing = null; await openAudit(Number(m[1])); if (m[2] && S && $('#pdf')) $('#pdf').click(); return; }
   if (h === 'questions') return questions().catch(e => toast(e.message));
   home();
 }

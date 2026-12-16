@@ -20,11 +20,39 @@ Optional variables: `GOOGLE_RECEIVER_URL` and `GOOGLE_RECEIVER_SECRET` connect t
 
 ## Audits with a client
 
-A client can carry out audits of their own sites with the same audit tool, and see the published results in their own portal. GRS is the first.
+Safety Simplified carry out the audits. A client sees the approved ones in their own portal (GRS and DXI so far) and cannot start one.
 
-- **Doing audits.** Their portal signs a pass with `TRESOR_KEY` (who it is, which client, one minute, one use) and the browser posts it to `/api/portal/enter`. That opens `/audit` as a client auditor: their own client's sites and audits only, no questions editor, no publishing, and nothing else in Tresor. They never have a Tresor login. They finish a visit and send it to Safety Simplified, who review and publish as usual.
 - **Seeing results.** Portals read `/api/portal/audits?client=<id>` (keyed, read only): published audits only, with scores, open actions, reports and photos.
 
 - **Their sites.** For a client marked `"portalSites": true` in `clients.json`, the audit tool brings in the sites from their own portal (`/api/tresor/sites`, reference and name) each time the site list is opened, at most every five minutes. New sites are added, a renamed site follows its new name, and a site typed in earlier with the same name is tied to its reference instead of being doubled. Nothing is removed.
 
 An audit site belongs to a client when the client typed on the site matches the client's name in `clients.json` (with or without Ltd), its id, or a name listed under `"audits"` for that client.
+
+## Plan, audit, invoice
+
+1. **Plan.** Hannah keeps planning in her Google Sheet. Tresor reads it every 15 minutes, and again when someone opens it after a few minutes or presses "Read it again". It never writes to the sheet.
+2. **Audit.** Mick logs in and lands on today's jobs. "Start audit" opens the audit with the client, site and address filled in. He and the site manager sign on his phone (or he says why the manager could not), and it goes to Frank.
+3. **Check.** Frank opens it from the dashboard, changes anything that needs it or sends it back, then approves it.
+4. **Invoice.** Approving makes the invoice from the client's rate. Hannah downloads the invoice and the report from Invoices, sends them, and marks it sent. Tresor does not email clients.
+
+**Logins.** On Staff, "Audits only" gives someone the audit tool and nothing else. Jobs are matched to people by first name, so Mick's login needs to start with "Mick".
+
+**How the sheet is read** (`lib/schedule-read.js`):
+
+- The file is named "Audit Schedule - MONTH YEAR". A day starts at a heading such as "MONDAY 4TH JANUARY" or "WEDNESDAY 6TH".
+- A job is Mick's unless the sheet says "Frank to complete", on its row or the line under it. "Frank to complete jobs below" covers the rest of the day. A column headed AUDITOR or WHO also works.
+- "No audit done", "Unable to complete", "Moved to", "Replan for" and "Cancelled" show the job as not going ahead.
+- Moving a job in the sheet moves it in Tresor. An audit already started stays with its site.
+- A day that does not match the calendar, or a job with no address, is listed at the top of the Schedule page.
+
+**Clients and rates.** A client appears the first time it is on the schedule. Set the rate, billing address and logo on Rates. If the sheet writes a client two ways (DXI, DXI Regen), add the other name under "Also written on the sheet as". A rate of 0 means no invoice. Invoices run AUD-0001 on, apart from the accounts package's own numbers. Once marked sent, an invoice is kept as it went.
+
+### Connecting the schedule
+
+`google/Schedule.gs` is a small read-only script that hands Tresor the sheet. The steps are at the top of the file. It ends with one variable on the tresor service:
+
+| Variable | What |
+| --- | --- |
+| `SCHEDULE_URL` | The line the script's `link` function prints. It holds the key, so treat it like a password. |
+
+Until it is set, audits can still be started from Sites. If Google cannot be reached, the schedule stays as last read and says so.
